@@ -1,81 +1,76 @@
 #include "pch.h"
-#include "CppUnitTest.h"
+#include <gtest/gtest.h>
 
-using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using namespace Omega::Core;
 
 namespace CoreTest
 {
-	TEST_CLASS(BlockAllocatorTest)
+
+	TEST(BlockAllocatorTest, OneBlockTest)
 	{
-	public:
+		BlockAllocator blockAllocator(16, 1);
+		void* ptr1 = blockAllocator.Allocate();
+		ASSERT_NE(ptr1, nullptr);
+		void* ptr2 = blockAllocator.Allocate();
+		ASSERT_EQ(ptr2, nullptr);
+	}
 
-		TEST_METHOD(OneBlockTest)
+	TEST(BlockAllocatorTest, TwoBlockTest)
+	{
+		BlockAllocator blockAllocator(16, 2);
+		void* ptr1 = blockAllocator.Allocate();
+		ASSERT_NE(ptr1, nullptr);
+		void* ptr2 = blockAllocator.Allocate();
+		ASSERT_NE(ptr2, nullptr);
+		void* ptr3 = blockAllocator.Allocate();
+		ASSERT_EQ(ptr3, nullptr);
+	}
+
+	TEST(BlockAllocatorTest, FreeTest)
+	{
+		BlockAllocator blockAllocator(16, 1);
+		void* ptr1 = blockAllocator.Allocate();
+		ASSERT_NE(ptr1, nullptr);
+		void* ptr2 = blockAllocator.Allocate();
+		ASSERT_EQ(ptr2, nullptr);
+		blockAllocator.Free(ptr1);
+		ptr2 = blockAllocator.Allocate();
+		ASSERT_NE(ptr2, nullptr);
+		ASSERT_TRUE(ptr1 == ptr2);
+	}
+
+	TEST(BlockAllocatorTest, AllBlockTest)
+	{
+		BlockAllocator blockAllocator(16, 10);
+
+		std::vector<void*> ptrs;
+		for (int i = 0; i < 10; ++i)
 		{
-			BlockAllocator blockAllocator(16, 1);
-			void* ptr1 = blockAllocator.Allocate();
-			Assert::IsNotNull(ptr1);
-			void* ptr2 = blockAllocator.Allocate();
-			Assert::IsNull(ptr2);
+			ptrs.push_back(blockAllocator.Allocate());
 		}
 
-		TEST_METHOD(TwoBlockTest)
+		for (auto ptr : ptrs)
 		{
-			BlockAllocator blockAllocator(16, 2);
-			void* ptr1 = blockAllocator.Allocate();
-			Assert::IsNotNull(ptr1);
-			void* ptr2 = blockAllocator.Allocate();
-			Assert::IsNotNull(ptr2);
-			void* ptr3 = blockAllocator.Allocate();
-			Assert::IsNull(ptr3);
+			ASSERT_NE(ptr, nullptr);
 		}
 
-		TEST_METHOD(FreeTest)
+		ASSERT_EQ(blockAllocator.Allocate(), nullptr);
+
+		for (auto ptr : ptrs)
 		{
-			BlockAllocator blockAllocator(16, 1);
-			void* ptr1 = blockAllocator.Allocate();
-			Assert::IsNotNull(ptr1);
-			void* ptr2 = blockAllocator.Allocate();
-			Assert::IsNull(ptr2);
-			blockAllocator.Free(ptr1);
-			ptr2 = blockAllocator.Allocate();
-			Assert::IsNotNull(ptr2);
-			Assert::IsTrue(ptr1 == ptr2);
+			blockAllocator.Free(ptr);
+		}
+		ptrs.clear();
+
+		for (int i = 0; i < 10; ++i)
+		{
+			ptrs.push_back(blockAllocator.Allocate());
 		}
 
-		TEST_METHOD(AllBlockTest)
+		for (auto ptr : ptrs)
 		{
-			BlockAllocator blockAllocator(16, 10);
-
-			std::vector<void*> ptrs;
-			for (int i = 0; i < 10; ++i)
-			{
-				ptrs.push_back(blockAllocator.Allocate());
-			}
-
-			for (auto ptr : ptrs)
-			{
-				Assert::IsNotNull(ptr);
-			}
-
-			Assert::IsNull(blockAllocator.Allocate());
-
-			for (auto ptr : ptrs)
-			{
-				blockAllocator.Free(ptr);
-			}
-			ptrs.clear();
-
-			for (int i = 0; i < 10; ++i)
-			{
-				ptrs.push_back(blockAllocator.Allocate());
-			}
-
-			for (auto ptr : ptrs)
-			{
-				Assert::IsNotNull(ptr);
-			}
+			ASSERT_NE(ptr, nullptr);
 		}
+	}
 
-	};
 }
