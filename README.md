@@ -11,28 +11,48 @@
 6. [Acknowledgments](#acknowledgments)
 
 ## About
-Omega engine is a Custom Game Engine developed using C++17 and DirectX 11. 
+Omega engine is a Custom Game Engine developed using C++23. Rendering uses DirectX 11 and is being ported to run on macOS, Linux and Windows. 
 
 The purpose to build this project to understand better how engines works under the hood to develop games.
 
 ---
 
 ## How to use it
-### Prerequisite:
-Visual Studio 2019
 
-### How to use:
+The engine is being ported from Visual Studio to CMake, Ninja and Conan. For now, the CMake build covers `Core`, `Math` and their unit tests. `Graphics`, `Input`, `Physics`, `AI`, `OmegaEngine`, the tools and the examples have not been ported yet.
 
-Creating new windows c ++ project, adding the library as reference Omega.h and using the Omega Property sheet.
-#### Example:
-```cpp
-#include <OmegaEngine/Inc/Omega.h>
+`Omega.sln` stays in the repository for reference only. It no longer builds on this branch. The last version for Visual Studio is on commit `4709ea1`.
+
+### Prerequisites
+
+* A C++23 compiler: Apple Clang (Xcode 26), GCC 15 or Visual Studio 2026
+* CMake 3.25 or newer, Ninja and Conan 2
+
+On macOS:
+
+```sh
+xcode-select --install
+brew install cmake ninja conan
+conan profile detect
 ```
-To use Dear ImGui API calls, it is necessary to include the header in .cpp files:
-#### Example:
-```cpp
-#include <ImGui\Inc\imgui.h>
+
+### Build and test
+
+```sh
+conan install . -s build_type=Debug -s compiler.cppstd=23 --build=missing
+cmake --preset debug
+cmake --build --preset debug
+ctest --preset debug
 ```
+
+For a release build, use `build_type=Release` and the `release` preset.
+
+On Windows, run `build\Debug\generators\conanbuild.bat` in the same Command Prompt before the CMake commands, so that Ninja can find the compiler.
+
+### VS Code
+
+Open the folder and install the recommended extensions. Run the task `Conan: install (Debug)` once, then select the `Debug` preset in CMake Tools. To debug, choose a launch target in CMake Tools and press F5.
+
 ---
 
 ## Features

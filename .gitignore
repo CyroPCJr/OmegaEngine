@@ -383,3 +383,8 @@ MigrationBackup/
 
 # Configuration files
 *.ini
+
+# CMake and Conan
+build/
+bin/
+CMakeUserPresets.json

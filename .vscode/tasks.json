@@ -1,0 +1,17 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Conan: install (Debug)",
+      "type": "shell",
+      "command": "conan install . -s build_type=Debug -s compiler.cppstd=23 --build=missing",
+      "problemMatcher": []
+    },
+    {
+      "label": "Conan: install (Release)",
+      "type": "shell",
+      "command": "conan install . -s build_type=Release -s compiler.cppstd=23 --build=missing",
+      "problemMatcher": []
+    }
+  ]
+}

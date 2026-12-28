@@ -12,7 +12,7 @@ namespace Omega::Core::Meta
 	{
 		if (instance)
 		{
-			auto object = value.GetObjectW();
+			auto object = value.GetObject();
 			auto vec2 = static_cast<Vector2*>(instance);
 			vec2->x = object.FindMember("x")->value.GetFloat();
 			vec2->y = object.FindMember("y")->value.GetFloat();
@@ -24,7 +24,7 @@ namespace Omega::Core::Meta
 	{
 		if (instance)
 		{
-			auto object = value.GetObjectW();
+			auto object = value.GetObject();
 			auto vec3 = static_cast<Vector3*>(instance);
 			vec3->x = object.FindMember("x")->value.GetFloat();
 			vec3->y = object.FindMember("y")->value.GetFloat();
@@ -37,7 +37,7 @@ namespace Omega::Core::Meta
 	{
 		if (instance)
 		{
-			auto object = value.GetObjectW();
+			auto object = value.GetObject();
 			auto vec4 = static_cast<Vector4*>(instance);
 			vec4->x = object.FindMember("x")->value.GetFloat();
 			vec4->y = object.FindMember("y")->value.GetFloat();
@@ -51,7 +51,7 @@ namespace Omega::Core::Meta
 	{
 		if (instance)
 		{
-			const auto object = value.GetObjectW();
+			const auto object = value.GetObject();
 			const float eulerX = object.FindMember("XDegree")->value.GetFloat();
 			const float eulerY = object.FindMember("YDegree")->value.GetFloat();
 			const float eulerZ = object.FindMember("ZDegree")->value.GetFloat();

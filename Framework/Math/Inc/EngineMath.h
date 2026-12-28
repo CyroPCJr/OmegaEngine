@@ -97,7 +97,7 @@ namespace Omega::Math
 	// Loops the value t, so that it is never larger than length and never smaller than 0.
 	constexpr float Repeat(float t, float length)
 	{
-		return Clamp<float>(t - std::floorf(t / length) * length, 0.0f, length);
+		return Clamp<float>(t - std::floor(t / length) * length, 0.0f, length);
 	}
 
 	// PingPongs the value t, so that it is never larger than length and never smaller than 0.
@@ -115,9 +115,9 @@ namespace Omega::Math
 	/// <returns></returns>
 	constexpr float fastReciprocal(float x) {
 		const float xhalf = 0.5f * x;
-		int i = *(int*)&x;            // Convert float to integer
+		auto i = std::bit_cast<std::int32_t>(x); // Convert float to integer
 		i = 0x5f3759df - (i >> 1);     // Initial guess for Newton's method
-		x = *(float*)&i;               // Convert back to float
+		x = std::bit_cast<float>(i);   // Convert back to float
 		x = x * (1.5f - xhalf * x * x); // Newton's method iteration
 		return x;
 	}
