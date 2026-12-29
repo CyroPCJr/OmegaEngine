@@ -1,6 +1,6 @@
 #pragma once
 
-#include "D3DCommon.h"
+#include "Common.h"
 
 namespace Omega::Graphics
 {
@@ -21,7 +21,7 @@ namespace Omega::Graphics
 		};
 
 		BlendState() = default;
-		~BlendState();
+		~BlendState() = default;
 
 		BlendState(const BlendState&) = delete;
 		BlendState& operator=(const BlendState&) = delete;
@@ -32,6 +32,6 @@ namespace Omega::Graphics
 		void Bind() const;
 
 	private:
-		ID3D11BlendState* mBlendState = nullptr;
+		Mode mMode = Mode::Opaque;
 	};
-}
+}

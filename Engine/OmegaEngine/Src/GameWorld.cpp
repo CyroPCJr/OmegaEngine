@@ -61,7 +61,7 @@ GameObjectHandle GameWorld::Create(const std::filesystem::path& templateFileName
 	auto gameObject = GameObjectFactory::Create(*mGameObjectAllocator, templateFileName);
 	if (!gameObject)
 	{
-		LOG("[GameWorld] -- Failed to create game object from template %s.", templateFileName.u8string().c_str());
+		LOG("[GameWorld] -- Failed to create game object from template %s.", templateFileName.string().c_str());
 		return GameObjectHandle();
 	}
 

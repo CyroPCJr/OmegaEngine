@@ -1,25 +1,28 @@
 #pragma once
 
-#include "D3DCommon.h"
+#include "Common.h"
 
 namespace Omega::Graphics
 {
+	struct ShaderProgram;
+
 	class VertexShader
 	{
 	public:
-		VertexShader() = default;
+		VertexShader();
 		~VertexShader();
 
 		VertexShader(const VertexShader&) = delete;
 		VertexShader& operator=(const VertexShader&) = delete;
 
-		void Initialize(const std::filesystem::path& filePath, uint32_t vertexFormat);
-		void Initialize(const std::filesystem::path& filePath, const char* shaderName, uint32_t vertexFormat);
+		// Uses the version of the .fx file that the build converted. The input of the shader must have
+		// all the elements of the vertex format. Returns false, and logs the reason, when it fails.
+		bool Initialize(const std::filesystem::path& filePath, uint32_t vertexFormat);
+		bool Initialize(const std::filesystem::path& filePath, const char* shaderName, uint32_t vertexFormat);
 		void Terminate();
 
 		void Bind();
 	private:
-		ID3D11VertexShader* mVertexShader = nullptr;
-		ID3D11InputLayout* mInputLayout = nullptr;
+		std::unique_ptr<ShaderProgram> mProgram;
 	};
-}
+}

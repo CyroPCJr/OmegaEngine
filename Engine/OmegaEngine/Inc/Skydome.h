@@ -1,5 +1,6 @@
 #pragma once
-#include <OmegaEngine/Inc/Omega.h>
+
+#include "Common.h"
 
 namespace Omega
 {
@@ -19,7 +20,7 @@ namespace Omega
 
 		Omega::Graphics::MeshBuffer mMeshBufferSkyDome;
 
-		Omega::Graphics::Texture mSkyDomeTexture;
+		std::optional<Omega::Graphics::Texture> mSkyDomeTexture;
 		Omega::Graphics::Sampler mSamplers;
 
 		Omega::Graphics::ConstantBuffer mConstantBufferSkyDome;

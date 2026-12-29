@@ -1,12 +1,9 @@
 #pragma once
 
-#include "D3DCommon.h"
-
 #include "GraphicsSystem.h"
+#include "RenderTarget.h"
 #include "VertexShader.h"
 #include "PixelShader.h"
-#include "RenderTarget.h"
-#include "ObjLoader.h"
 #include "ConstantBuffer.h"
 #include "RasterizerState.h"
 
@@ -45,14 +42,15 @@
 #include "Easing.h"
 #include "Skeleton.h"
 #include "SkeletonIO.h"
-#include "Animator.h"
 #include "AnimationUtil.h"
+#include "Animator.h"
 
 // Model
 #include "MeshIO.h"
+#include "Model.h"
 #include "ModelData.h"
 #include "ModelLoader.h"
-#include "Model.h"
+#include "ObjLoader.h"
 
 // Sprite and TextureManager
 #include "TextureTypes.h"

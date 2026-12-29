@@ -11,12 +11,15 @@ GameObject* GameObjectFactory::Create(GameObjectAllocator& allocator, const std:
 {
 	using namespace rapidjson;
 
+	FILE* file = Core::FileOpen(templateFileName, "r");
+	if (file == nullptr)
+	{
+		return nullptr;
+	}
+
 	auto gameObject = allocator.New();
 	if (gameObject)
 	{
-		FILE* file = nullptr;
-		fopen_s(&file, templateFileName.u8string().c_str(), "r");
-
 		char readBuffer[65536]{};
 		FileReadStream is(file, readBuffer, sizeof(readBuffer));
 		
@@ -25,10 +28,10 @@ GameObject* GameObjectFactory::Create(GameObjectAllocator& allocator, const std:
 
 		if (document.HasMember("GameObject") && document["GameObject"].IsObject())
 		{
-			auto jsonObject = document["GameObject"].GetObjectW();
+			auto jsonObject = document["GameObject"].GetObject();
 			if (jsonObject.HasMember("Components") && jsonObject["Components"].IsObject())
 			{
-				auto components = jsonObject["Components"].GetObjectW();
+				auto components = jsonObject["Components"].GetObject();
 				for (const auto& component: components)
 				{
 					auto metaClass = Core::Meta::FindMetaClass(component.name.GetString());
@@ -37,8 +40,8 @@ GameObject* GameObjectFactory::Create(GameObjectAllocator& allocator, const std:
 				}
 			}
 		}
-		fclose(file);
 	}
+	fclose(file);
 	return gameObject;
 }
 

@@ -1,18 +1,17 @@
 // Description: Simple shader that applies transformation and texturing.
 
-cbuffer TransformBuffer : register(b0, UNIFORM_SPACE)
+cbuffer TransformBuffer : register(b0)
 {
 	matrix WVP;
 }
 
-Texture2D textureMap : register(t0, TEXTURE_SPACE);
-SamplerState textureSampler : register(s0, TEXTURE_SPACE);
+Texture2D textureMap : register(t0);
+SamplerState textureSampler : register(s0);
 
-// SDL only accepts TEXCOORD in the vertex input, numbered in the order of the attributes
 struct VS_INPUT
 {
-	float3 position	: TEXCOORD0;
-	float2 texCoord	: TEXCOORD1;
+	float3 position	: POSITION;
+	float2 texCoord	: TEXCOORD;
 };
 
 struct VS_OUTPUT

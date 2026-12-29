@@ -20,6 +20,7 @@ find_package(RapidJSON CONFIG REQUIRED)
 find_package(assimp CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
 find_package(imgui CONFIG REQUIRED)
+find_package(stb CONFIG REQUIRED)
 
 add_subdirectory(Framework)
 add_subdirectory(Engine)

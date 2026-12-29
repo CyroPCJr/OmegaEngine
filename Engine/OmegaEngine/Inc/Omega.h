@@ -10,9 +10,6 @@
 #include "App.h"
 #include "AppState.h"
 
-// Defined when the renderer is ported. Everything below still depends on Direct3D 11.
-#if defined(OMEGA_HAS_RENDERER)
-
 // Component heardes
 #include "ColliderComponent.h"
 #include "TransformComponent.h"
@@ -35,8 +32,6 @@
 #include "GameObjectFactory.h"
 #include "GameWorld.h"
 #include "Service.h"
-
-#endif
 
 namespace Omega 
 {
