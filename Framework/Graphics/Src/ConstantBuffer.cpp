@@ -10,27 +10,41 @@ using namespace Omega::Graphics;
 
 ConstantBuffer::~ConstantBuffer()
 {
-	OMEGAASSERT(mData.empty(), "[ConstantBuffer] Constant buffer not released.");
+	OMEGAASSERT(mSize == 0, "[ConstantBuffer] Constant buffer not released.");
 }
 
 void ConstantBuffer::Initialize(uint32_t size)
 {
-	// The largest that SDL accepts in Vulkan
-	OMEGAASSERT(size > 0u && size <= 4096u, "[ConstantBuffer] Invalid size: %u", size);
-	mData.resize(size);
+	OMEGAASSERT(size > 0u && size <= GpuContext::MAX_STORAGE_SIZE, "[ConstantBuffer] Invalid size: %u", size);
+	mSize = size;
+	if (size <= MAX_UNIFORM_SIZE)
+	{
+		mData.resize(size);
+	}
+	else if (GpuContext* context = GetGpuContext())
+	{
+		mStorage = context->CreateStorage(size);
+		const SDL_GPUTransferBufferCreateInfo info{ SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, size, 0 };
+		mTransferBuffer = SDL_CreateGPUTransferBuffer(context->GetDevice(), &info);
+	}
 }
 
 void ConstantBuffer::Terminate()
 {
-	if (mData.empty())
+	if (mSize == 0)
 	{
 		return;
 	}
 	if (GpuContext* context = GetGpuContext())
 	{
 		context->Release(this);
+		SDL_ReleaseGPUBuffer(context->GetDevice(), mStorage);
+		SDL_ReleaseGPUTransferBuffer(context->GetDevice(), mTransferBuffer);
 	}
+	mStorage = nullptr;
+	mTransferBuffer = nullptr;
 	mData.clear();
+	mSize = 0;
 }
 
 void ConstantBuffer::BindVS(uint32_t slot) const
@@ -51,5 +65,12 @@ void ConstantBuffer::BindPS(uint32_t slot) const
 
 void ConstantBuffer::Update(const void* data) const
 {
-	std::memcpy(mData.data(), data, mData.size());
+	if (!mData.empty())
+	{
+		std::memcpy(mData.data(), data, mData.size());
+	}
+	else if (GpuContext* context = GetGpuContext(); context != nullptr && mStorage != nullptr)
+	{
+		context->UploadBuffer(mStorage, data, mSize, mTransferBuffer);
+	}
 }

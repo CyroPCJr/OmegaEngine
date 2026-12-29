@@ -146,6 +146,100 @@ namespace GraphicsTest
 			sampler.Terminate();
 		}
 
+		// The constant buffers of Standard.fx
+		struct StandardTransform
+		{
+			Matrix4 world = Matrix4::Identity;
+			Matrix4 wvp = Matrix4::Identity;
+			Vector3 viewPosition = { 0.0f, 0.0f, -10.0f };
+			float padding = 0.0f;
+		};
+		struct StandardSettings
+		{
+			float mapWeights[4]{};
+			float brightness = 1.0f;
+			int useShadow = 0;
+			float depthBias = 0.0f;
+			float padding = 0.0f;
+		};
+		struct StandardBones
+		{
+			Matrix4 transforms[256];
+		};
+
+		class StandardEffect
+		{
+		public:
+			StandardEffect()
+			{
+				EXPECT_TRUE(mVertexShader.Initialize("../../Assets/Shaders/Standard.fx", BoneVertex::Format));
+				EXPECT_TRUE(mPixelShader.Initialize("../../Assets/Shaders/Standard.fx"));
+				transform.Initialize();
+				bones.Initialize();
+				mLight.Initialize();
+				mMaterial.Initialize();
+				mSettings.Initialize();
+			}
+
+			~StandardEffect()
+			{
+				mSettings.Terminate();
+				mMaterial.Terminate();
+				mLight.Terminate();
+				bones.Terminate();
+				transform.Terminate();
+				mPixelShader.Terminate();
+				mVertexShader.Terminate();
+			}
+
+			void Bind(const DirectionalLight& light, const Material& material)
+			{
+				mVertexShader.Bind();
+				mPixelShader.Bind();
+				transform.BindVS(0);
+				mLight.Update(light);
+				mLight.BindVS(1);
+				mLight.BindPS(1);
+				mMaterial.Update(material);
+				mMaterial.BindPS(2);
+				mSettings.Update({});
+				mSettings.BindVS(3);
+				mSettings.BindPS(3);
+			}
+
+			TypedConstantBuffer<StandardTransform> transform;
+			TypedConstantBuffer<StandardBones> bones;
+
+		private:
+			VertexShader mVertexShader;
+			PixelShader mPixelShader;
+			TypedConstantBuffer<DirectionalLight> mLight;
+			TypedConstantBuffer<Material> mMaterial;
+			TypedConstantBuffer<StandardSettings> mSettings;
+		};
+
+		// A small square around a point of the screen, that follows only one bone. Without a texture,
+		// the specular light gives its color.
+		void InitializeBoneSquare(MeshBuffer& mesh, float x, float y, int bone, float weight)
+		{
+			std::vector<BoneVertex> vertices;
+			for (const auto& corner : { Vector2{ -1.0f, 1.0f }, Vector2{ 1.0f, 1.0f }, Vector2{ 1.0f, -1.0f }, Vector2{ -1.0f, -1.0f } })
+			{
+				BoneVertex& vertex = vertices.emplace_back();
+				vertex.position = { x + 0.1f * corner.x, y + 0.1f * corner.y, 0.5f };
+				vertex.normal = { 0.0f, 0.0f, -1.0f };
+				vertex.tangent = { 1.0f, 0.0f, 0.0f };
+				vertex.boneIndices[2] = bone;
+				vertex.boneWeights[2] = weight;
+			}
+			const uint32_t indices[] = { 0, 1, 2, 0, 2, 3 };
+			mesh.Initialize(vertices.data(), 4u, indices, 6u);
+			mMeshes.push_back(&mesh);
+		}
+
+		static constexpr DirectionalLight RED_SPECULAR{ { 0.0f, 0.0f, 1.0f }, 0.0f, Colors::Black, Colors::Black, Colors::Red };
+		static constexpr Material WHITE_MATERIAL{ Colors::White, Colors::White, Colors::White, 1.0f };
+
 		Core::Window mWindow;
 		Core::FpsHelper mFps;
 		bool mHasGraphics = false;
@@ -753,5 +847,96 @@ namespace GraphicsTest
 			errors = 0;
 		}
 		SDL_SetLogOutputFunction(defaultOutput, defaultData);
+	}
+
+	TEST_F(GraphicsSystemTest, BonesMoveTheVertices)
+	{
+		StandardEffect effect;
+		// The last bone, to be sure that all of them reach the shader
+		InitializeBoneSquare(mFirst, 0.5f, 0.0f, 255, 1.0f);
+		auto bones = std::make_unique<StandardBones>();
+		for (int frame = 0; frame < 3; ++frame)
+		{
+			ASSERT_NO_FATAL_FAILURE(DrawFrame([&]
+			{
+				effect.Bind(RED_SPECULAR, WHITE_MATERIAL);
+				effect.transform.Update({});
+				effect.bones.BindVS(5);
+				// Each draw keeps its bones. The square goes to the top, and then to the left and a bit down.
+				bones->transforms[255] = Transpose(Matrix4::RotationZ(Constants::HalfPi));
+				effect.bones.Update(*bones);
+				mFirst.Draw();
+				bones->transforms[255] = Transpose(Matrix4::Translation({ -1.0f, -0.25f, 0.0f }));
+				effect.bones.Update(*bones);
+				mFirst.Draw();
+			}));
+			ExpectColor(GetPixel(0.0f, 0.5f), { 255, 0, 0, 255 }, 2);
+			ExpectColor(GetPixel(-0.5f, -0.25f), { 255, 0, 0, 255 }, 2);
+			ExpectColor(GetPixel(0.5f, 0.0f), BACKGROUND, 0);
+			ExpectColor(GetPixel(0.0f, -0.5f), BACKGROUND, 0);
+		}
+	}
+
+	TEST_F(GraphicsSystemTest, VerticesWithoutBonesStay)
+	{
+		StandardEffect effect;
+		InitializeBoneSquare(mFirst, 0.5f, 0.0f, 0, 0.0f);
+		// Nothing in the slot of the bones, as in the examples without a skeleton
+		ASSERT_NO_FATAL_FAILURE(DrawFrame([&]
+		{
+			effect.Bind(RED_SPECULAR, WHITE_MATERIAL);
+			effect.transform.Update({});
+			mFirst.Draw();
+		}));
+		ExpectColor(GetPixel(0.5f, 0.0f), { 255, 0, 0, 255 }, 2);
+		ExpectColor(GetPixel(-0.5f, 0.0f), BACKGROUND, 0);
+	}
+
+	TEST_F(GraphicsSystemTest, ModelFollowsItsAnimation)
+	{
+		StandardEffect effect;
+		Model model;
+		model.Initialize("../../Assets/Models/Capoeira/Capoeira.model");
+		ASSERT_FALSE(model.meshBuffers.empty());
+		ASSERT_FALSE(model.animationSet.clips.empty());
+		Animator animator;
+		animator.Initialize(model);
+		animator.PlayAnimation(0);
+		mCamera.SetPosition({ 0.0f, 100.0f, -350.0f });
+		mCamera.SetFarPlane(1000.0f);
+
+		const auto drawModel = [&]
+		{
+			auto bones = std::make_unique<StandardBones>();
+			std::ranges::copy(animator.GetBoneMatrices(), bones->transforms);
+			DrawFrame([&]
+			{
+				const DirectionalLight light{ { 0.0f, 0.0f, 1.0f }, 0.0f, Colors::White, Colors::Black, Colors::Black };
+				effect.Bind(light, WHITE_MATERIAL);
+				StandardTransform transform;
+				transform.viewPosition = mCamera.GetPosition();
+				transform.wvp = Transpose(mCamera.GetViewMatrix() * mCamera.GetPerspectiveMatrix());
+				effect.transform.Update(transform);
+				effect.bones.Update(*bones);
+				effect.bones.BindVS(5);
+				model.Draw();
+			});
+			return static_cast<size_t>(std::ranges::count_if(mPixels, [](const Pixel& pixel) { return pixel != BACKGROUND; }));
+		};
+
+		animator.Update(0.0f);
+		const size_t firstCount = drawModel();
+		const std::vector<Pixel> firstPixels = mPixels;
+		animator.Update(0.5f);
+		const size_t secondCount = drawModel();
+
+		// It fills part of the screen, and the pose changes
+		EXPECT_GT(firstCount, mPixels.size() / 100);
+		EXPECT_LT(firstCount, mPixels.size() / 2);
+		EXPECT_GT(secondCount, mPixels.size() / 100);
+		EXPECT_LT(secondCount, mPixels.size() / 2);
+		EXPECT_TRUE(firstPixels != mPixels);
+		animator.Terminate();
+		model.Terminate();
 	}
 }

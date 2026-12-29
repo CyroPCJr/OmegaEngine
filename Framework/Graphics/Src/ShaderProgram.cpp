@@ -27,17 +27,25 @@ std::unique_ptr<ShaderProgram> Omega::Graphics::LoadShaderProgram(const std::fil
 		LogGpuError("Failed to load a shader");
 		return nullptr;
 	}
-	std::istringstream stream(std::string(text, textSize));
+	std::istringstream lines(std::string(text, textSize));
 	SDL_free(text);
-	stream >> program->textureCount;
-	for (uint32_t slot = 0; stream >> slot;)
+	lines >> program->textureCount;
+	std::string line;
+	std::getline(lines, line); // the end of the first line
+	for (std::vector<uint32_t>* slots : { &program->constantSlots, &program->storageSlots })
 	{
-		program->constantSlots.push_back(slot);
+		std::getline(lines, line);
+		std::istringstream numbers(line);
+		for (uint32_t slot = 0; numbers >> slot;)
+		{
+			slots->push_back(slot);
+		}
 	}
 
 	SDL_GPUShaderCreateInfo info{};
 	info.stage = stage;
 	info.num_samplers = program->textureCount;
+	info.num_storage_buffers = static_cast<Uint32>(program->storageSlots.size());
 	info.num_uniform_buffers = static_cast<Uint32>(program->constantSlots.size());
 	info.entrypoint = "main";
 

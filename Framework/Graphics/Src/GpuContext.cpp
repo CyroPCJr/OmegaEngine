@@ -132,7 +132,8 @@ bool GpuContext::Initialize(SDL_GPUDevice* device)
 
 	constexpr uint32_t pixel = 0;
 	mEmptyTexture = CreateTexture(&pixel, 1, 1, false);
-	return mEmptyTexture != nullptr && (mDefaultSampler != nullptr || LogGpuError("Failed to create the default sampler"));
+	mEmptyStorage = CreateStorage(MAX_STORAGE_SIZE);
+	return mEmptyTexture != nullptr && mEmptyStorage != nullptr && (mDefaultSampler != nullptr || LogGpuError("Failed to create the default sampler"));
 }
 
 void GpuContext::Terminate()
@@ -153,6 +154,7 @@ void GpuContext::Terminate()
 	mPipelines.clear();
 	SDL_ReleaseGPUSampler(mDevice, std::exchange(mDefaultSampler, nullptr));
 	SDL_ReleaseGPUTexture(mDevice, std::exchange(mEmptyTexture, nullptr));
+	SDL_ReleaseGPUBuffer(mDevice, std::exchange(mEmptyStorage, nullptr));
 	mDevice = nullptr;
 }
 
@@ -275,9 +277,18 @@ void GpuContext::BindStage(const Stage& stage, bool isVertex)
 	for (uint32_t i = 0; i < program.constantSlots.size(); ++i)
 	{
 		const ConstantBuffer* buffer = stage.constantBuffers[program.constantSlots[i]];
-		const std::span<const std::byte> data = buffer != nullptr ? buffer->GetData() : EMPTY_CONSTANTS;
+		OMEGAASSERT(buffer == nullptr || buffer->GetStorage() == nullptr, "[GpuContext] Constant buffer %u is too large for this shader.", program.constantSlots[i]);
+		const std::span<const std::byte> data = buffer != nullptr && !buffer->GetData().empty() ? buffer->GetData() : EMPTY_CONSTANTS;
 		const auto push = isVertex ? SDL_PushGPUVertexUniformData : SDL_PushGPUFragmentUniformData;
 		push(mCommands, i, data.data(), static_cast<Uint32>(data.size()));
+	}
+
+	for (uint32_t i = 0; i < program.storageSlots.size(); ++i)
+	{
+		const ConstantBuffer* buffer = stage.constantBuffers[program.storageSlots[i]];
+		SDL_GPUBuffer* storage = buffer != nullptr && buffer->GetStorage() != nullptr ? buffer->GetStorage() : mEmptyStorage;
+		const auto bind = isVertex ? SDL_BindGPUVertexStorageBuffers : SDL_BindGPUFragmentStorageBuffers;
+		bind(mPass, i, &storage, 1);
 	}
 
 	if (program.textureCount > 0)
@@ -392,6 +403,19 @@ bool GpuContext::UploadBuffer(SDL_GPUBuffer* buffer, const void* data, uint32_t 
 		SubmitUploads();
 	}
 	return commands != nullptr || LogGpuError("Failed to fill a buffer");
+}
+
+SDL_GPUBuffer* GpuContext::CreateStorage(uint32_t size)
+{
+	const SDL_GPUBufferCreateInfo info{ SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ, size, 0 };
+	SDL_GPUBuffer* buffer = SDL_CreateGPUBuffer(mDevice, &info);
+	if (buffer == nullptr)
+	{
+		LogGpuError("Failed to create a buffer");
+		return nullptr;
+	}
+	UploadBuffer(buffer, std::vector<std::byte>(size).data(), size);
+	return buffer;
 }
 
 SDL_GPUTexture* GpuContext::CreateTexture(const void* rgbaPixels, uint32_t width, uint32_t height, bool mipmaps)

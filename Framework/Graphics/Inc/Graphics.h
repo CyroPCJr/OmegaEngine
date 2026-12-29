@@ -43,11 +43,14 @@
 #include "Skeleton.h"
 #include "SkeletonIO.h"
 #include "AnimationUtil.h"
+#include "Animator.h"
 
 // Model
 #include "MeshIO.h"
+#include "Model.h"
 #include "ModelData.h"
 #include "ModelLoader.h"
+#include "ObjLoader.h"
 
 // Sprite and TextureManager
 #include "TextureTypes.h"
@@ -60,10 +63,3 @@
 // Font
 #include "Font.h"
 #include "FontRenderer.h"
-
-// These still depend on Direct3D 11. The macro is defined when all of them are ported.
-#if defined(OMEGA_HAS_RENDERER)
-#include "ObjLoader.h"
-#include "Animator.h"
-#include "Model.h"
-#endif

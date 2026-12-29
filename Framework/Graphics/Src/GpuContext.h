@@ -23,6 +23,7 @@ namespace Omega::Graphics
 	{
 	public:
 		static constexpr size_t SLOT_COUNT = 16;
+		static constexpr uint32_t MAX_STORAGE_SIZE = 64u * 1024u; // of a constant buffer, the same as in Direct3D 11
 
 		struct Stage
 		{
@@ -75,6 +76,8 @@ namespace Omega::Graphics
 		// The copies run before the whole frame, so they are allowed in the middle of a render pass.
 		// With transfer, a buffer that the caller keeps, there is no need to create one each time.
 		bool UploadBuffer(SDL_GPUBuffer* buffer, const void* data, uint32_t size, SDL_GPUTransferBuffer* transfer = nullptr);
+		// For a constant buffer that does not fit in the uniforms. It starts with zeros.
+		SDL_GPUBuffer* CreateStorage(uint32_t size);
 		SDL_GPUTexture* CreateTexture(const void* rgbaPixels, uint32_t width, uint32_t height, bool mipmaps);
 
 		// Release the object, and remove it from the state
@@ -127,8 +130,9 @@ namespace Omega::Graphics
 		SDL_FColor mClearColor{};
 		bool mNeedsClear = false;
 
-		// What Direct3D 11 does with an empty slot: textures are black, and samplers have a default
+		// What Direct3D 11 does with an empty slot: textures are black, constants are zero, and samplers have a default
 		SDL_GPUTexture* mEmptyTexture = nullptr;
+		SDL_GPUBuffer* mEmptyStorage = nullptr;
 		SDL_GPUSampler* mDefaultSampler = nullptr;
 
 		std::map<PipelineKey, SDL_GPUGraphicsPipeline*> mPipelines;

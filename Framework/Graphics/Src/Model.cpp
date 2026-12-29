@@ -33,6 +33,8 @@ void Model::Terminate()
 	{
 		buffer.Terminate();
 	}
+	meshBuffers.clear();
+	diffuseMaps.clear(); // while there is still a GPU device
 }
 
 void Model::Draw() const
