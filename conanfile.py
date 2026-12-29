@@ -1,3 +1,5 @@
+import os
+
 from conan import ConanFile
 from conan.tools.cmake import CMakeDeps, CMakeToolchain, cmake_layout
 
@@ -28,6 +30,7 @@ class OmegaEngineRecipe(ConanFile):
         # Assimp asks for an older RapidJSON, but it also builds with this one.
         self.requires("rapidjson/cci.20250205", force=True)
         self.requires("sdl/3.4.16")
+        self.requires("imgui/1.93.1-docking")
 
     def build_requirements(self):
         self.test_requires("gtest/1.18.0")
@@ -44,4 +47,6 @@ class OmegaEngineRecipe(ConanFile):
         toolchain = CMakeToolchain(self, generator="Ninja")
         # The project has its own CMakePresets.json.
         toolchain.user_presets_path = False
+        backends = os.path.join(self.dependencies["imgui"].package_folder, "res", "bindings")
+        toolchain.variables["IMGUI_BACKENDS_DIR"] = backends.replace("\\", "/")
         toolchain.generate()

@@ -18,3 +18,25 @@ add_library(Omega::GraphicsData ALIAS OmegaGraphicsData)
 target_include_directories(OmegaGraphicsData PRIVATE Inc)
 target_precompile_headers(OmegaGraphicsData PRIVATE Src/Precompiled.h)
 target_link_libraries(OmegaGraphicsData PUBLIC Omega::Math)
+
+# The Dear ImGui package has these two backends only as source files.
+set(IMGUI_BACKENDS_DIR "" CACHE PATH "Folder with the backends of Dear ImGui")
+add_library(OmegaImGui STATIC
+	"${IMGUI_BACKENDS_DIR}/imgui_impl_sdl3.cpp"
+	"${IMGUI_BACKENDS_DIR}/imgui_impl_sdlgpu3.cpp"
+)
+target_include_directories(OmegaImGui SYSTEM PUBLIC "${IMGUI_BACKENDS_DIR}")
+target_link_libraries(OmegaImGui PUBLIC imgui::imgui SDL3::SDL3)
+
+# The part of Graphics that draws with SDL GPU
+add_library(OmegaGraphics STATIC
+	Src/DebugUI.cpp
+)
+add_library(Omega::Graphics ALIAS OmegaGraphics)
+
+target_include_directories(OmegaGraphics PRIVATE Inc)
+target_precompile_headers(OmegaGraphics PRIVATE Src/Precompiled.h)
+target_link_libraries(OmegaGraphics
+	PUBLIC Omega::GraphicsData SDL3::SDL3
+	PRIVATE OmegaImGui
+)
