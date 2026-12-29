@@ -61,8 +61,10 @@ set_tests_properties(ModelImporter.ConvertFbx PROPERTIES FIXTURES_SETUP Converte
 add_executable(GraphicsTest
 	TestMain.cpp
 	GraphicsTest/DebugUITest.cpp
+	GraphicsTest/EasingTest.cpp
 	GraphicsTest/MeshBuilderTest.cpp
 	GraphicsTest/ModelImporterTest.cpp
+	GraphicsTest/SimpleDrawTest.cpp
 )
 target_link_libraries(GraphicsTest PRIVATE Omega::Graphics GTest::gtest)
 target_compile_definitions(GraphicsTest PRIVATE

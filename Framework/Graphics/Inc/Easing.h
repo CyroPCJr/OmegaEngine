@@ -41,7 +41,8 @@ namespace Omega::Graphics
 	// decelerating to zero velocity
 	constexpr float EaseOutCubic(float time)
 	{
-		return (--time) * time * time + 1.0f;
+		time -= 1.0f;
+		return time * time * time + 1.0f;
 	}
 
 	// acceleration until halfway, then deceleration
@@ -61,15 +62,19 @@ namespace Omega::Graphics
 	// decelerating to zero velocity
 	constexpr float easeOutQuart(float time)
 	{
-		return 1.0f - (--time) * time * time * time;
+		time -= 1.0f;
+		return 1.0f - time * time * time * time;
 	}
 
 	// acceleration until halfway, then deceleration
 	constexpr float easeInOutQuart(float time)
 	{
-		return (time < 0.5f) ?
-			8.0f * time * time * time * time :
-			1.0f - 8.0f * (--time) * time * time * time;
+		if (time < 0.5f)
+		{
+			return 8.0f * time * time * time * time;
+		}
+		time -= 1.0f;
+		return 1.0f - 8.0f * time * time * time * time;
 	}
 
 	// accelerating from zero velocity
@@ -81,14 +86,18 @@ namespace Omega::Graphics
 	// decelerating to zero velocity
 	constexpr float EaseOutQuint(float time)
 	{
-		return 1.0f + (--time) * time * time * time * time;
+		time -= 1.0f;
+		return 1.0f + time * time * time * time * time;
 	}
 
 	// acceleration until halfway, then deceleration
 	constexpr float EaseInOutQuint(float time)
 	{
-		return (time < 0.5f) ?
-			16.0f * time * time * time * time * time :
-			1.0f - 16.0f * (--time) * time * time * time * time;
+		if (time < 0.5f)
+		{
+			return 16.0f * time * time * time * time * time;
+		}
+		time -= 1.0f;
+		return 1.0f + 16.0f * time * time * time * time * time;
 	}
 }
