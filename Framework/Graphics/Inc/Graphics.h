@@ -1,12 +1,8 @@
 #pragma once
 
-#include "D3DCommon.h"
-
 #include "GraphicsSystem.h"
 #include "VertexShader.h"
 #include "PixelShader.h"
-#include "RenderTarget.h"
-#include "ObjLoader.h"
 #include "ConstantBuffer.h"
 #include "RasterizerState.h"
 
@@ -45,23 +41,25 @@
 #include "Easing.h"
 #include "Skeleton.h"
 #include "SkeletonIO.h"
-#include "Animator.h"
 #include "AnimationUtil.h"
 
 // Model
 #include "MeshIO.h"
 #include "ModelData.h"
 #include "ModelLoader.h"
-#include "Model.h"
 
-// Sprite and TextureManager
+// TextureManager
 #include "TextureTypes.h"
 #include "TextureManager.h"
+
+// These still depend on Direct3D 11. The macro is defined when all of them are ported.
+#if defined(OMEGA_HAS_RENDERER)
+#include "RenderTarget.h"
+#include "ObjLoader.h"
+#include "Animator.h"
+#include "Model.h"
 #include "SpriteRenderer.h"
-
-// Sprite Renderer Manager
 #include "RendererManager.h"
-
-// Font
 #include "Font.h"
 #include "FontRenderer.h"
+#endif

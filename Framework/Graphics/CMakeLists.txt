@@ -30,7 +30,20 @@ target_link_libraries(OmegaImGui PUBLIC imgui::imgui SDL3::SDL3)
 
 # The part of Graphics that draws with SDL GPU
 add_library(OmegaGraphics STATIC
+	Src/BlendState.cpp
+	Src/Camera.cpp
+	Src/ConstantBuffer.cpp
 	Src/DebugUI.cpp
+	Src/GpuContext.cpp
+	Src/GraphicsSystem.cpp
+	Src/MeshBuffer.cpp
+	Src/PixelShader.cpp
+	Src/RasterizerState.cpp
+	Src/Sampler.cpp
+	Src/ShaderProgram.cpp
+	Src/Texture.cpp
+	Src/TextureManager.cpp
+	Src/VertexShader.cpp
 )
 add_library(Omega::Graphics ALIAS OmegaGraphics)
 
@@ -38,7 +51,7 @@ target_include_directories(OmegaGraphics PRIVATE Inc)
 target_precompile_headers(OmegaGraphics PRIVATE Src/Precompiled.h)
 target_link_libraries(OmegaGraphics
 	PUBLIC Omega::GraphicsData SDL3::SDL3
-	PRIVATE OmegaImGui
+	PRIVATE OmegaImGui stb::stb
 )
 
 # Standard.fx is missing: its vertex shader uses 5 constant buffers, and SDL accepts 4

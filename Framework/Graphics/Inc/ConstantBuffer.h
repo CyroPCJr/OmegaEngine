@@ -1,6 +1,6 @@
 #pragma once
 
-#include "D3DCommon.h"
+#include "Common.h"
 
 namespace Omega::Graphics
 {
@@ -18,9 +18,12 @@ namespace Omega::Graphics
 		void Terminate();
 		void BindVS(uint32_t slot = 0) const;
 		void BindPS(uint32_t slot = 0) const;
+		// A draw uses the data of the last Update before it
 		void Update(const void* data) const;
+
+		std::span<const std::byte> GetData() const noexcept { return mData; }
 	private:
-		ID3D11Buffer* mConstantBuffer = nullptr;
+		mutable std::vector<std::byte> mData;
 	};
 
 	template<class T>
@@ -43,4 +46,4 @@ namespace Omega::Graphics
 
 	};
 
-}
+}

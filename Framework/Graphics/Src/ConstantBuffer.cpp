@@ -1,46 +1,55 @@
 #include "Precompiled.h"
 #include "ConstantBuffer.h"
 
-#include "D3DUtil.h"
+#include "GpuContext.h"
+
+#include <cstring>
 
 using namespace Omega;
 using namespace Omega::Graphics;
 
 ConstantBuffer::~ConstantBuffer()
 {
-	OMEGAASSERT(mConstantBuffer == nullptr, "[ConstantBuffer] Constant buffer not released.");
+	OMEGAASSERT(mData.empty(), "[ConstantBuffer] Constant buffer not released.");
 }
 
 void ConstantBuffer::Initialize(uint32_t size)
 {
-	auto device = GetDevice();
-
-	// Create constant buffer
-	D3D11_BUFFER_DESC constantBuffer{};
-	constantBuffer.ByteWidth = size;
-	constantBuffer.Usage = D3D11_USAGE_DEFAULT;
-	constantBuffer.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-
-	HRESULT hr = device->CreateBuffer(&constantBuffer, nullptr, &mConstantBuffer);
-	OMEGAASSERT(SUCCEEDED(hr), "Fail to create constant buffer.");
+	// The largest that SDL accepts in Vulkan
+	OMEGAASSERT(size > 0u && size <= 4096u, "[ConstantBuffer] Invalid size: %u", size);
+	mData.resize(size);
 }
 
 void ConstantBuffer::Terminate()
 {
-	SafeRelease(mConstantBuffer);
+	if (mData.empty())
+	{
+		return;
+	}
+	if (GpuContext* context = GetGpuContext())
+	{
+		context->Release(this);
+	}
+	mData.clear();
 }
 
 void ConstantBuffer::BindVS(uint32_t slot) const
 {
-	GetContext()->VSSetConstantBuffers(slot, 1, &mConstantBuffer);
+	if (GpuContext* context = GetGpuContext())
+	{
+		context->vertexStage.constantBuffers.at(slot) = this;
+	}
 }
 
 void ConstantBuffer::BindPS(uint32_t slot) const
 {
-	GetContext()->PSSetConstantBuffers(slot, 1, &mConstantBuffer);
+	if (GpuContext* context = GetGpuContext())
+	{
+		context->pixelStage.constantBuffers.at(slot) = this;
+	}
 }
 
 void ConstantBuffer::Update(const void* data) const
 {
-	GetContext()->UpdateSubresource(mConstantBuffer, 0, nullptr, data, 0, 0);
+	std::memcpy(mData.data(), data, mData.size());
 }

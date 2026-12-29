@@ -10,7 +10,7 @@
 #include "App.h"
 #include "AppState.h"
 
-// Defined when the renderer is ported. Everything below still depends on Direct3D 11.
+// Defined when all of Graphics is ported, which everything below needs
 #if defined(OMEGA_HAS_RENDERER)
 
 // Component heardes

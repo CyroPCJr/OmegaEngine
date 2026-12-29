@@ -3,6 +3,8 @@
 #include "AppGraphics.h"
 #include "MetaRegistration.h"
 
+#include <SDL3/SDL_filesystem.h>
+
 using namespace Omega;
 using namespace Omega::Core;
 using namespace Omega::Input;
@@ -26,6 +28,13 @@ void App::Run(const AppConfig& appConfig)
 #if defined(OMEGA_HAS_RENDERER)
 	Omega::StaticMetaRegister();
 #endif
+
+	// The paths of the assets start two levels above the executable, wherever it was called from
+	if (const char* basePath = SDL_GetBasePath())
+	{
+		std::error_code error;
+		std::filesystem::current_path(reinterpret_cast<const char8_t*>(basePath), error);
+	}
 
 	// Setup our application window
 	if (!mWindow.Initialize(appConfig.appName, appConfig.windowWidth, appConfig.windowHeight))
@@ -81,7 +90,7 @@ void App::Run(const AppConfig& appConfig)
 
 		AppGraphics::BeginDebugUI();
 		mCurrentState->DebugUI();
-		AppGraphics::EndRender(fpsCounter);
+		AppGraphics::EndRender(fpsCounter, appConfig.showFps);
 
 		//OnGameLoop
 	}

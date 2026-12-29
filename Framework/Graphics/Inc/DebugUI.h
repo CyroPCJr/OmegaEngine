@@ -23,7 +23,8 @@ namespace Omega::Graphics::DebugUI
 	void SetTheme(Theme theme);
 
 	void BeginRender();
-	// Draws over what target already has, so call it after the render passes of the scene
+	// Draws over what target already has, so call it after the render passes of the scene.
+	// Without commands, when the frame could not begin, it draws nothing.
 	void EndRender(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target);
 
 	// Shows the frames per second in the top left corner. Call it between BeginRender and EndRender.

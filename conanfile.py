@@ -31,6 +31,7 @@ class OmegaEngineRecipe(ConanFile):
         self.requires("rapidjson/cci.20250205", force=True)
         self.requires("sdl/3.4.16")
         self.requires("imgui/1.93.1-docking")
+        self.requires("stb/cci.20261021")
 
     def build_requirements(self):
         self.test_requires("gtest/1.18.0")

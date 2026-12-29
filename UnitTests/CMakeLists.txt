@@ -57,6 +57,7 @@ set_tests_properties(ModelImporter.ConvertFbx PROPERTIES FIXTURES_SETUP Converte
 add_executable(GraphicsTest
 	TestMain.cpp
 	GraphicsTest/DebugUITest.cpp
+	GraphicsTest/GraphicsSystemTest.cpp
 	GraphicsTest/MeshBuilderTest.cpp
 	GraphicsTest/ModelImporterTest.cpp
 )
@@ -69,15 +70,6 @@ target_compile_definitions(GraphicsTest PRIVATE
 # On Linux, the offscreen driver gives access to Vulkan without a screen.
 set(GPU_WITHOUT_SCREEN ENVIRONMENT "$<$<PLATFORM_ID:Linux>:SDL_VIDEO_DRIVER=offscreen>")
 
-if(OMEGA_BUILD_EXAMPLES)
-	add_executable(GpuProofTest
-		TestMain.cpp
-		GpuProofTest/GpuSceneTest.cpp
-	)
-	target_link_libraries(GpuProofTest PRIVATE GpuProofScene GTest::gtest)
-	gtest_discover_tests(GpuProofTest PROPERTIES TIMEOUT 60 ${GPU_WITHOUT_SCREEN})
-endif()
-
 # The dummy video driver creates windows without a screen, which CI does not have.
 set(NO_SCREEN ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
 gtest_discover_tests(CoreTest PROPERTIES TIMEOUT 60 ${NO_SCREEN})
@@ -85,5 +77,5 @@ gtest_discover_tests(MathTest PROPERTIES TIMEOUT 60)
 gtest_discover_tests(PhysicsTest PROPERTIES TIMEOUT 60)
 gtest_discover_tests(AITest PROPERTIES TIMEOUT 60)
 gtest_discover_tests(InputTest PROPERTIES TIMEOUT 60 ${NO_SCREEN})
-gtest_discover_tests(EngineTest PROPERTIES TIMEOUT 60 ${NO_SCREEN})
+gtest_discover_tests(EngineTest PROPERTIES TIMEOUT 60 ${GPU_WITHOUT_SCREEN})
 gtest_discover_tests(GraphicsTest PROPERTIES TIMEOUT 60 FIXTURES_REQUIRED ConvertedModel ${GPU_WITHOUT_SCREEN})

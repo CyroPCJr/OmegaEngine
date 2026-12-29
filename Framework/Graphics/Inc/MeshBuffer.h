@@ -1,8 +1,9 @@
 #pragma once
 
-#include "D3DCommon.h"
-
 #include "Mesh.h"
+
+struct SDL_GPUBuffer;
+struct SDL_GPUTransferBuffer;
 
 namespace Omega::Graphics
 {
@@ -46,11 +47,13 @@ namespace Omega::Graphics
 	private:
 		void Initialize(const void* vertices, unsigned int vertexSize, unsigned int vertexCount, const uint32_t* indices, unsigned int indexCount, bool dynamic);
 
-		ID3D11Buffer* mVertexBuffer = nullptr;
-		ID3D11Buffer* mIndexBuffer = nullptr;
-		D3D11_PRIMITIVE_TOPOLOGY mTopology = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
+		SDL_GPUBuffer* mVertexBuffer = nullptr;
+		SDL_GPUBuffer* mIndexBuffer = nullptr;
+		SDL_GPUTransferBuffer* mTransferBuffer = nullptr; // only in dynamic buffers
+		Topology mTopology = Topology::Triangles;
 		unsigned int mVertexSize = 0;
 		unsigned int mIndiceCount = 0;
 		unsigned int mVertexCount = 0;
+		unsigned int mMaxVertexCount = 0;
 	};
-}
+}

@@ -1,6 +1,8 @@
 #pragma once
 
-#include "D3DCommon.h"
+#include "Common.h"
+
+struct SDL_GPUSampler;
 
 namespace Omega::Graphics {
 
@@ -8,6 +10,7 @@ namespace Omega::Graphics {
 	{
 	public:
 		enum class Filter { Point, Linear, Anisotropic };
+		// Border works as Clamp, because SDL has no border color
 		enum class AddressMode { Border, Clamp, Mirror, Wrap };
 
 		Sampler() = default;
@@ -23,7 +26,7 @@ namespace Omega::Graphics {
 		void BindVS(uint32_t slot = 0) const;
 
 	private:
-		ID3D11SamplerState* mSampler = nullptr;
+		SDL_GPUSampler* mSampler = nullptr;
 	};
 
-}
+}
