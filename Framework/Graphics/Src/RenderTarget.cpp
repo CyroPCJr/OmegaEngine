@@ -76,12 +76,12 @@ void RenderTarget::Terminate()
 	mDepthTexture = nullptr;
 }
 
-void RenderTarget::BeginRender()
+void RenderTarget::BeginRender(const Color& clearColor)
 {
 	if (GpuContext* context = GetGpuContext(); context != nullptr && mTexture != nullptr)
 	{
-		constexpr SDL_FColor clearColor{ 0.5f, 0.5f, 0.5f, 1.0f };
-		context->SetTarget({ mTexture, mDepthTexture, GetTextureFormat(mFormat) }, &clearColor);
+		const SDL_FColor color{ clearColor.x, clearColor.y, clearColor.z, clearColor.w };
+		context->SetTarget({ mTexture, mDepthTexture, GetTextureFormat(mFormat) }, &color);
 	}
 }
 

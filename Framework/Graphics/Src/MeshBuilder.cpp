@@ -488,3 +488,15 @@ void MeshBuilder::ComputeNormals(Mesh& mesh)
 		mesh.vertices[i].normal = vecNormals[i];
 	}
 }
+
+SkinnedMesh MeshBuilder::ToSkinnedMesh(const Mesh& mesh)
+{
+	SkinnedMesh skinnedMesh;
+	skinnedMesh.indices = mesh.indices;
+	skinnedMesh.vertices.reserve(mesh.vertices.size());
+	for (const Vertex& vertex : mesh.vertices)
+	{
+		skinnedMesh.vertices.push_back({ vertex.position, vertex.normal, vertex.tangent, vertex.texcoord });
+	}
+	return skinnedMesh;
+}

@@ -574,8 +574,33 @@ namespace GraphicsTest
 			ExpectColor(GetPixel(0.5f, 0.5f), gray, 1);
 			target.Terminate();
 		}
+
+		// With another color, and nothing drawn in the target
+		RenderTarget target;
+		ASSERT_TRUE(target.Initialize(200, 100, RenderTarget::Format::RGBA_U8));
+		ASSERT_NO_FATAL_FAILURE(DrawFrame([&]
+		{
+			target.BeginRender(Colors::Blue);
+			target.EndRender();
+
+			vertexShader.Bind();
+			pixelShader.Bind();
+			target.BindPS(0);
+			mFirst.Draw();
+			target.UnBindPS(0);
+		}));
+		ExpectColor(GetPixel(0.0f, 0.0f), { 0, 0, 255, 255 }, 0);
+		target.Terminate();
+
 		vertexShader.Terminate();
 		pixelShader.Terminate();
+	}
+
+	// The debug UI draws in the main window and in windows of its own with one pipeline
+	TEST_F(GraphicsSystemTest, BackBufferHasTheFormatOfTheWindow)
+	{
+		SDL_GPUDevice* device = GraphicsSystem::Get()->get().GetDevice();
+		EXPECT_EQ(SDL_GetGPUSwapchainTextureFormat(device, mWindow.GetWindow()), GraphicsSystem::BACK_BUFFER_FORMAT);
 	}
 
 	TEST_F(GraphicsSystemTest, RenderTargetKeepsTheBackBuffer)
