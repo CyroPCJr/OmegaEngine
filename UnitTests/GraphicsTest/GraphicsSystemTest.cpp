@@ -543,6 +543,151 @@ namespace GraphicsTest
 		SimpleDraw::StaticTerminate();
 	}
 
+	TEST_F(GraphicsSystemTest, SpritesFollowPivotFlipRotationAndSource)
+	{
+		SDL_Surface* image = SDL_LoadPNG("../../Assets/Images/Sprites/flower.png");
+		ASSERT_NE(image, nullptr) << SDL_GetError();
+		RendererManager::StaticInitialize();
+		auto& renderer = RendererManager::Get()->get();
+		const TextureId flower = renderer.LoadTexture("Sprites/flower.png");
+
+		// The sprite has the size of the image, so each pixel has to match
+		const auto expectImage = [&](int screenX, int screenY, auto getSource)
+		{
+			int different = 0;
+			for (int y = 0; y < 32; ++y)
+			{
+				for (int x = 0; x < 32; ++x)
+				{
+					const auto [sourceX, sourceY] = getSource(x, y);
+					Pixel expected{};
+					SDL_ReadSurfacePixel(image, sourceX, sourceY, &expected[0], &expected[1], &expected[2], &expected[3]);
+					const Pixel& actual = mPixels[static_cast<size_t>((screenY + y) * static_cast<int>(WIDTH) + screenX + x)];
+					different += std::abs(actual[0] - expected[0]) > 2 || std::abs(actual[1] - expected[1]) > 2 || std::abs(actual[2] - expected[2]) > 2;
+				}
+			}
+			EXPECT_EQ(different, 0);
+		};
+		using Source = std::pair<int, int>;
+
+		ASSERT_NO_FATAL_FAILURE(DrawFrame([&]
+		{
+			renderer.DrawSprite(flower, { 100.0f, 50.0f }, 0.0f, Pivot::TopLeft);
+			renderer.DrawSprite(flower, { 200.0f, 50.0f });
+			renderer.DrawSprite(flower, { 300.0f, 50.0f }, 0.0f, Pivot::TopLeft, Flip::Horizontal);
+			renderer.DrawSprite(flower, { 400.0f, 50.0f }, 0.0f, Pivot::BottomRight, Flip::Vertical);
+			renderer.DrawSprite(flower, { 500.0f, 50.0f }, Constants::HalfPi);
+			renderer.DrawSprite(SpriteRenderer::SpriteCommand(flower, { 100.0f, 200.0f }, 0.0f, Rect{ 8.0f, 4.0f, 24.0f, 12.0f }));
+			renderer.Render();
+		}));
+		{ SCOPED_TRACE("top left"); expectImage(100, 50, [](int x, int y) { return Source{ x, y }; }); }
+		{ SCOPED_TRACE("center"); expectImage(184, 34, [](int x, int y) { return Source{ x, y }; }); }
+		{ SCOPED_TRACE("horizontal"); expectImage(300, 50, [](int x, int y) { return Source{ 31 - x, y }; }); }
+		{ SCOPED_TRACE("vertical"); expectImage(368, 18, [](int x, int y) { return Source{ x, 31 - y }; }); }
+		{ SCOPED_TRACE("rotated clockwise"); expectImage(484, 34, [](int x, int y) { return Source{ y, 31 - x }; }); }
+
+		// The part of the image: 16x8 pixels around the position
+		size_t covered = 0;
+		for (size_t y = 180; y < 220; ++y)
+		{
+			for (size_t x = 80; x < 120; ++x)
+			{
+				covered += mPixels[y * WIDTH + x] != BACKGROUND;
+			}
+		}
+		EXPECT_EQ(covered, 16u * 8u);
+
+		// Render empties the list
+		ASSERT_NO_FATAL_FAILURE(DrawFrame([&] { renderer.Render(); }));
+		EXPECT_EQ(mPixels[60 * WIDTH + 110], BACKGROUND);
+		RendererManager::StaticTerminate();
+		SDL_DestroySurface(image);
+	}
+
+	TEST_F(GraphicsSystemTest, SpritesCoverTheSceneAndKeepItsState)
+	{
+		InitializeRect(mFirst, -1.0f, 0.0f, 0.0f, Colors::Red);
+		RendererManager::StaticInitialize();
+		auto& renderer = RendererManager::Get()->get();
+		const TextureId flower = renderer.LoadTexture("Sprites/flower.png");
+		RasterizerState noCulling;
+		noCulling.Initialize(RasterizerState::CullMode::None, RasterizerState::FillMode::Solid);
+		InitializeRect(mSecond, 1.0f, 0.5f, 0.5f, Colors::Blue); // turned around
+		ASSERT_NO_FATAL_FAILURE(DrawFrame([&]
+		{
+			noCulling.Set();
+			mFirst.Draw();
+			renderer.DrawSprite(flower, { 160.0f, 180.0f });
+			renderer.Render();
+			mTransformBuffer.BindVS();
+			mTransformBuffer.Update(Matrix4::Identity);
+			mColorVertexShader.Bind();
+			mColorPixelShader.Bind();
+			mSecond.Draw();
+			noCulling.Clear();
+		}));
+		EXPECT_NE(mPixels[165 * WIDTH + 145], (Pixel{ 255, 0, 0, 255 }));
+		ExpectColor(GetPixel(-0.9f, 0.0f), { 255, 0, 0, 255 }, 0);
+		ExpectColor(GetPixel(0.75f, 0.0f), { 0, 0, 255, 255 }, 0);
+		RendererManager::StaticTerminate();
+	}
+
+	TEST_F(GraphicsSystemTest, TextHasTheRightPlaceSizeAndColor)
+	{
+		struct Bounds { size_t left = WIDTH, top = HEIGHT, right = 0, bottom = 0; };
+		RendererManager::StaticInitialize();
+		auto& renderer = RendererManager::Get()->get();
+		const auto draw = [&](std::wstring_view text, float size) -> Bounds
+		{
+			DrawFrame([&]
+			{
+				renderer.DrawScreenText(text, { 100.0f, 60.0f }, size, Colors::Red);
+				renderer.Render();
+			});
+			Bounds bounds;
+			for (size_t i = 0; i < mPixels.size(); ++i)
+			{
+				if (mPixels[i][0] > 128)
+				{
+					EXPECT_EQ(mPixels[i][1], 0);
+					bounds.left = std::min(bounds.left, i % WIDTH);
+					bounds.right = std::max(bounds.right, i % WIDTH);
+					bounds.top = std::min(bounds.top, i / WIDTH);
+					bounds.bottom = std::max(bounds.bottom, i / WIDTH);
+				}
+			}
+			return bounds;
+		};
+
+		// In this font, every character is as wide as 60% of its size, and capitals are 66% high
+		const Bounds one = draw(L"H", 40.0f);
+		EXPECT_GE(one.left, 100u);
+		EXPECT_LE(one.right, 124u);
+		EXPECT_GE(one.top, 60u);
+		EXPECT_NEAR(static_cast<double>(one.bottom - one.top + 1), 26.0, 2.0);
+
+		const Bounds three = draw(L"HHH", 40.0f);
+		EXPECT_NEAR(static_cast<double>(three.right - one.right), 48.0, 1.0);
+
+		const Bounds twoLines = draw(L"H\nH", 40.0f);
+		EXPECT_EQ(twoLines.right, one.right);
+		EXPECT_NEAR(static_cast<double>(twoLines.bottom - one.bottom), 45.0, 2.0);
+
+		// The accent is above the letter, also when the bytes of UTF-8 come as separate characters
+		const Bounds accent = draw(L"\u00C1", 40.0f);
+		const std::vector<Pixel> pixels = mPixels;
+		EXPECT_LT(accent.top, one.top);
+		draw(L"\u00C3\u0081", 40.0f);
+		EXPECT_EQ(mPixels, pixels);
+
+		// What the font does not have
+		draw(L"\u4E2D", 40.0f);
+		const std::vector<Pixel> unknown = mPixels;
+		draw(L"?", 40.0f);
+		EXPECT_EQ(mPixels, unknown);
+		RendererManager::StaticTerminate();
+	}
+
 	// Metal compiles the shaders here, and the pipelines check that the two stages match
 	TEST_F(GraphicsSystemTest, EveryShaderDraws)
 	{
@@ -569,6 +714,7 @@ namespace GraphicsTest
 			{ "PostProcessing.fx", "VS", VertexPX::Format, "PSRadialBlur" },
 			{ "SimpleDoNothing.fx", "VS", VertexPC::Format, "PS" },
 			{ "SimpleDraw.fx", "VS", VertexPC::Format, "PS" },
+			{ "Sprite.fx", "VS", VE_Position | VE_Color | VE_TextCoord, "PS" },
 			{ "Terrain.fx", "VS", Vertex::Format, "PS" }
 		};
 

@@ -88,6 +88,7 @@ namespace Omega::Graphics
 		BlendState::Mode blendMode = BlendState::Mode::Opaque;
 		RasterizerState::CullMode cullMode = RasterizerState::CullMode::Back;
 		RasterizerState::FillMode fillMode = RasterizerState::FillMode::Solid;
+		bool useDepth = true; // both the test and the writing
 
 	private:
 		struct PipelineKey
@@ -101,6 +102,7 @@ namespace Omega::Graphics
 			BlendState::Mode blendMode{};
 			RasterizerState::CullMode cullMode{};
 			RasterizerState::FillMode fillMode{};
+			bool useDepth = true;
 
 			auto operator<=>(const PipelineKey&) const = default;
 		};

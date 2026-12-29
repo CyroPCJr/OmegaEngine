@@ -34,15 +34,20 @@ add_library(OmegaGraphics STATIC
 	Src/Camera.cpp
 	Src/ConstantBuffer.cpp
 	Src/DebugUI.cpp
+	Src/Font.cpp
+	Src/FontRenderer.cpp
 	Src/GpuContext.cpp
 	Src/GraphicsSystem.cpp
 	Src/MeshBuffer.cpp
 	Src/PixelShader.cpp
 	Src/RasterizerState.cpp
+	Src/RendererManager.cpp
 	Src/RenderTarget.cpp
 	Src/Sampler.cpp
 	Src/ShaderProgram.cpp
 	Src/SimpleDrawRenderer.cpp
+	Src/SpriteBatch.cpp
+	Src/SpriteRenderer.cpp
 	Src/Texture.cpp
 	Src/TextureManager.cpp
 	Src/VertexShader.cpp
@@ -70,6 +75,7 @@ omega_add_shaders(OmegaShaders
 	"${SHADERS_DIR}/PostProcessing.fx"
 	"${SHADERS_DIR}/SimpleDoNothing.fx"
 	"${SHADERS_DIR}/SimpleDraw.fx"
+	"${SHADERS_DIR}/Sprite.fx"
 	"${SHADERS_DIR}/Terrain.fx"
 )
 add_dependencies(OmegaGraphics OmegaShaders)

@@ -246,7 +246,7 @@ void GpuContext::Draw(const Mesh& mesh)
 	}
 
 	SDL_GPUGraphicsPipeline* pipeline = GetPipeline({ vertexStage.program, pixelStage.program, mTarget.colorFormat, mTarget.depth != nullptr,
-		mesh.vertexSize, mesh.topology, blendMode, cullMode, fillMode });
+		mesh.vertexSize, mesh.topology, blendMode, cullMode, fillMode, useDepth });
 	if (pipeline == nullptr)
 	{
 		return;
@@ -326,8 +326,8 @@ SDL_GPUGraphicsPipeline* GpuContext::CreatePipeline(const PipelineKey& key) cons
 	info.rasterizer_state.front_face = SDL_GPU_FRONTFACE_CLOCKWISE;
 	info.rasterizer_state.enable_depth_clip = true;
 	info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
-	info.depth_stencil_state.enable_depth_test = key.hasDepth;
-	info.depth_stencil_state.enable_depth_write = key.hasDepth;
+	info.depth_stencil_state.enable_depth_test = key.hasDepth && key.useDepth;
+	info.depth_stencil_state.enable_depth_write = key.hasDepth && key.useDepth;
 	info.target_info.color_target_descriptions = &colorTarget;
 	info.target_info.num_color_targets = 1;
 	info.target_info.depth_stencil_format = mDepthFormat;

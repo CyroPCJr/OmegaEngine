@@ -9,8 +9,6 @@ namespace
 	constexpr uint32_t MAX_VERTEX_SIZE = 1024u * 1024u;
 }
 
-// RendererManager, for the sprites and texts, is not ported yet
-
 bool AppGraphics::Initialize(Core::Window& window)
 {
 	if (!GraphicsSystem::StaticInitialize(window, false))
@@ -26,11 +24,13 @@ bool AppGraphics::Initialize(Core::Window& window)
 		return false;
 	}
 	SimpleDraw::StaticInitialize(MAX_VERTEX_SIZE);
+	RendererManager::StaticInitialize();
 	return true;
 }
 
 void AppGraphics::Terminate()
 {
+	RendererManager::StaticTerminate();
 	SimpleDraw::StaticTerminate();
 	DebugUI::StaticTerminate();
 	GraphicsSystem::StaticTerminate();
@@ -44,6 +44,7 @@ void AppGraphics::BeginRender(Core::FpsHelper& fpsCounter)
 void AppGraphics::BeginDebugUI()
 {
 	SimpleDraw::ClearBuffers(); // a state that never draws them must not fill the buffers
+	RendererManager::Get()->get().Render();
 	DebugUI::BeginRender();
 }
 

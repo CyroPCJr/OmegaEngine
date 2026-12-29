@@ -49,17 +49,21 @@
 #include "ModelData.h"
 #include "ModelLoader.h"
 
-// TextureManager
+// Sprite and TextureManager
 #include "TextureTypes.h"
 #include "TextureManager.h"
+#include "SpriteRenderer.h"
+
+// Sprite Renderer Manager
+#include "RendererManager.h"
+
+// Font
+#include "Font.h"
+#include "FontRenderer.h"
 
 // These still depend on Direct3D 11. The macro is defined when all of them are ported.
 #if defined(OMEGA_HAS_RENDERER)
 #include "ObjLoader.h"
 #include "Animator.h"
 #include "Model.h"
-#include "SpriteRenderer.h"
-#include "RendererManager.h"
-#include "Font.h"
-#include "FontRenderer.h"
 #endif
