@@ -6,8 +6,9 @@ add_executable(CoreTest
 	CoreTest/HandleTest.cpp
 	CoreTest/MetaTest.cpp
 	CoreTest/TypedAllocatorTest.cpp
+	CoreTest/WindowTest.cpp
 )
-target_link_libraries(CoreTest PRIVATE Omega::Core GTest::gtest)
+target_link_libraries(CoreTest PRIVATE Omega::Core SDL3::SDL3 GTest::gtest)
 
 add_executable(MathTest
 	TestMain.cpp
@@ -31,6 +32,18 @@ add_executable(AITest
 )
 target_link_libraries(AITest PRIVATE Omega::AI GTest::gtest)
 
+add_executable(InputTest
+	TestMain.cpp
+	InputTest/InputSystemTest.cpp
+)
+target_link_libraries(InputTest PRIVATE Omega::Input SDL3::SDL3 GTest::gtest)
+
+add_executable(EngineTest
+	TestMain.cpp
+	EngineTest/AppTest.cpp
+)
+target_link_libraries(EngineTest PRIVATE Omega::Engine SDL3::SDL3 GTest::gtest)
+
 # Converts a real .fbx with ModelImporter and then checks the files it wrote.
 set(CONVERTED_MODEL_DIR "${CMAKE_CURRENT_BINARY_DIR}/ConvertedModel")
 file(MAKE_DIRECTORY "${CONVERTED_MODEL_DIR}")
@@ -51,8 +64,12 @@ target_compile_definitions(GraphicsTest PRIVATE
 	OMEGA_EXPECTED_MODEL="${PROJECT_SOURCE_DIR}/Assets/Models/Capoeira/Capoeira.model"
 )
 
-gtest_discover_tests(CoreTest PROPERTIES TIMEOUT 60)
+# The dummy video driver creates windows without a screen, which CI does not have.
+set(NO_SCREEN ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
+gtest_discover_tests(CoreTest PROPERTIES TIMEOUT 60 ${NO_SCREEN})
 gtest_discover_tests(MathTest PROPERTIES TIMEOUT 60)
 gtest_discover_tests(PhysicsTest PROPERTIES TIMEOUT 60)
 gtest_discover_tests(AITest PROPERTIES TIMEOUT 60)
+gtest_discover_tests(InputTest PROPERTIES TIMEOUT 60 ${NO_SCREEN})
+gtest_discover_tests(EngineTest PROPERTIES TIMEOUT 60 ${NO_SCREEN})
 gtest_discover_tests(GraphicsTest PROPERTIES TIMEOUT 60 FIXTURES_REQUIRED ConvertedModel)

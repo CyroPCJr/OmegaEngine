@@ -11,13 +11,13 @@ add_library(OmegaCore STATIC
 	Src/MetaRegistry.cpp
 	Src/MetaType.cpp
 	Src/TimeUtil.cpp
+	Src/Window.cpp
 )
 add_library(Omega::Core ALIAS OmegaCore)
 
 if(WIN32)
 	target_sources(OmegaCore PRIVATE
 		Src/DialogBoxUtil.cpp
-		Src/Window.cpp
 		Src/WindowMessageHandler.cpp
 	)
 endif()
@@ -27,4 +27,7 @@ target_include_directories(OmegaCore
 	PRIVATE Inc
 )
 target_precompile_headers(OmegaCore PRIVATE Src/Precompiled.h)
-target_link_libraries(OmegaCore PUBLIC OmegaOptions rapidjson)
+target_link_libraries(OmegaCore
+	PUBLIC OmegaOptions rapidjson
+	PRIVATE SDL3::SDL3
+)

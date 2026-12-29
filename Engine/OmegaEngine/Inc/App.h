@@ -42,7 +42,6 @@ namespace Omega
 		AppState* mCurrentState = nullptr;
 		AppState* mNextState = nullptr;
 		bool mRunning{ false };
-		char mPadding[3]{};
 	};
 
 }

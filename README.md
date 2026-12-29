@@ -19,7 +19,7 @@ The purpose to build this project to understand better how engines works under t
 
 ## How to use it
 
-The engine is being ported from Visual Studio to CMake, Ninja and Conan. For now, the CMake build covers `Core`, `Math`, `Physics`, `AI`, the `ModelImporter` tool and the unit tests. From `Graphics`, it covers only the part that does not touch the GPU: meshes, animations, model files and the vertices of `SimpleDraw`. `Input`, the drawing side of `Graphics`, `OmegaEngine` and the examples have not been ported yet.
+The engine is being ported from Visual Studio to CMake, Ninja and Conan. For now, the CMake build covers `Core`, `Math`, `Input`, `Physics`, `AI`, the application loop of `OmegaEngine`, the `ModelImporter` tool, the `01_HelloWindow` example and the unit tests. From `Graphics`, it covers only the part that does not touch the GPU: meshes, animations, model files and the vertices of `SimpleDraw`. The drawing side of `Graphics`, the rest of `OmegaEngine` and the other examples have not been ported yet.
 
 `Omega.sln` stays in the repository for reference only. It no longer builds on this branch. The last version for Visual Studio is on commit `4709ea1`.
 
@@ -47,7 +47,19 @@ ctest --preset debug
 
 For a release build, use `build_type=Release` and the `release` preset.
 
+On Linux, SDL also needs the X11 and udev development packages. To let Conan install them, add `-c tools.system.package_manager:mode=install -c tools.system.package_manager:sudo=True` to `conan install`.
+
 On Windows, run `build\Debug\generators\conanbuild.bat` in the same Command Prompt before the CMake commands, so that Ninja can find the compiler.
+
+### Run an example
+
+```sh
+bin/Debug/01_HelloWindow
+```
+
+It opens a black window. Close it or press Esc to quit.
+
+The ported examples are in `Examples`, and the others stay in the `VGP*` folders until they are ported. To build only the engine, configure with `-DOMEGA_BUILD_EXAMPLES=OFF`.
 
 ### Convert a model
 

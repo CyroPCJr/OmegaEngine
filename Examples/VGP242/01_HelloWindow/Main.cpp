@@ -1,6 +1,6 @@
 #include <OmegaEngine/Inc/Omega.h>
 
-int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
+int main()
 {
 	Omega::MainApp().AddState<Omega::AppState>("DummyState");
 

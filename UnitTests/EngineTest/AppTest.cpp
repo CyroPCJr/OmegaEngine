@@ -1,0 +1,80 @@
+#include <OmegaEngine/Inc/Omega.h>
+#include <gtest/gtest.h>
+#include <SDL3/SDL.h>
+
+#include <functional>
+
+using namespace Omega;
+
+namespace EngineTest
+{
+	class CountingState : public AppState
+	{
+	public:
+		void Initialize() override { ++sInitialized; }
+		void Terminate() override { ++sTerminated; }
+		void Update([[maybe_unused]] float deltaTime) override
+		{
+			++sUpdated;
+			if (sOnUpdate)
+			{
+				sOnUpdate();
+			}
+		}
+		void Render() override { ++sRendered; }
+
+		static void Reset(std::function<void()> onUpdate)
+		{
+			sInitialized = sTerminated = sUpdated = sRendered = 0;
+			sOnUpdate = std::move(onUpdate);
+		}
+
+		static inline int sInitialized = 0;
+		static inline int sTerminated = 0;
+		static inline int sUpdated = 0;
+		static inline int sRendered = 0;
+		static inline std::function<void()> sOnUpdate;
+	};
+
+	TEST(AppTest, RunsUntilTheWindowIsClosed)
+	{
+		CountingState::Reset([]
+		{
+			if (CountingState::sUpdated == 3)
+			{
+				SDL_Event event{};
+				event.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+				SDL_PushEvent(&event);
+			}
+		});
+
+		App app;
+		app.AddState<CountingState>("Counting");
+		app.Run({ "AppTest", 320u, 240u });
+
+		ASSERT_EQ(CountingState::sUpdated, 3);
+		ASSERT_EQ(CountingState::sRendered, 3);
+		ASSERT_EQ(CountingState::sInitialized, 1);
+		ASSERT_EQ(CountingState::sTerminated, 1);
+	}
+
+	TEST(AppTest, EscapeQuits)
+	{
+		CountingState::Reset([]
+		{
+			SDL_Event event{};
+			event.type = SDL_EVENT_KEY_DOWN;
+			event.key.scancode = SDL_SCANCODE_ESCAPE;
+			event.key.down = true;
+			SDL_PushEvent(&event);
+		});
+
+		App app;
+		app.AddState<CountingState>("Counting");
+		app.Run({ "AppTest", 320u, 240u });
+
+		// The key arrives in the second frame and quits before the third
+		ASSERT_EQ(CountingState::sUpdated, 2);
+		ASSERT_EQ(CountingState::sTerminated, 1);
+	}
+}

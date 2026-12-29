@@ -1,18 +1,11 @@
 #include "Precompiled.h"
 #include "App.h"
+#include "AppGraphics.h"
 #include "MetaRegistration.h"
-
-#pragma comment(lib, "FW1FontWrapper.lib")
 
 using namespace Omega;
 using namespace Omega::Core;
-using namespace Omega::Graphics;
 using namespace Omega::Input;
-
-namespace
-{
-	constexpr uint32_t MAX_VERTEX_SIZE = 1024u * 1024u;
-}
 
 void App::ChangeState(std::string_view name)
 {
@@ -30,27 +23,27 @@ void App::Run(const AppConfig& appConfig)
 	LOG("App -- Registering meta types ...");
 	Core::StaticMetaRegister();
 	Math::StaticMetaRegister();
+#if defined(OMEGA_HAS_RENDERER)
 	Omega::StaticMetaRegister();
+#endif
 
 	// Setup our application window
-	mWindow.Initialize(
-		GetModuleHandle(NULL),
-		appConfig.appName.c_str(),
-		appConfig.windowWidth,
-		appConfig.windowHeight);
+	if (!mWindow.Initialize(appConfig.appName, appConfig.windowWidth, appConfig.windowHeight))
+	{
+		return;
+	}
 
 	// Initialize the input system
 	Omega::Core::FpsHelper fpsCounter;
-	const auto& handle = mWindow.GetWindow();
-	InputSystem::StaticInitialize(handle);
+	InputSystem::StaticInitialize(mWindow);
 
 	// Initialize the graphics system
-	GraphicsSystem::StaticInitialize(handle, false);
-	auto& graphicsSystem = GraphicsSystem::Get()->get();
-	graphicsSystem.SetClearColor(Colors::Black); // default background color
-	DebugUI::StaticInitialize(handle, false, true);
-	SimpleDraw::StaticInitialize(MAX_VERTEX_SIZE);
-	RendererManager::StaticInitialize();
+	if (!AppGraphics::Initialize(mWindow))
+	{
+		InputSystem::StaticTerminate();
+		mWindow.Terminate();
+		return;
+	}
 
 #pragma region Initialize engine system
 	//OnInit
@@ -61,7 +54,6 @@ void App::Run(const AppConfig& appConfig)
 
 	mRunning = true;
 	auto& inputSystem = InputSystem::Get()->get();
-	auto& rendererManager = RendererManager::Get()->get();
 
 	while (mRunning)
 	{
@@ -83,16 +75,13 @@ void App::Run(const AppConfig& appConfig)
 
 		mCurrentState->Update(TimeUtil::GetDeltaTime());
 
-		graphicsSystem.BeginRender(fpsCounter);
+		AppGraphics::BeginRender(fpsCounter);
 		mCurrentState->Render();
 		fpsCounter.Update();
-		rendererManager.Render();
 
-		DebugUI::BeginRender();
+		AppGraphics::BeginDebugUI();
 		mCurrentState->DebugUI();
-		DebugUI::EndRender();
-
-		graphicsSystem.EndRender(fpsCounter);
+		AppGraphics::EndRender(fpsCounter);
 
 		//OnGameLoop
 	}
@@ -104,13 +93,10 @@ void App::Run(const AppConfig& appConfig)
 
 void App::Terminate()
 {
-	DebugUI::StaticTerminate();
-	InputSystem::StaticTerminate();
-	GraphicsSystem::StaticTerminate();
-	SimpleDraw::StaticTerminate();
-	RendererManager::StaticTerminate();
-
+	// Reverse order of initialization
 	mCurrentState->Terminate();
 
+	AppGraphics::Terminate();
+	InputSystem::StaticTerminate();
 	mWindow.Terminate();
 }

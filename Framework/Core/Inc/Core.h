@@ -15,10 +15,10 @@
 #include "Meta.h"
 #include "MetaRegistration.h"
 
-// Plataform headers (Win32 only, until the SDL3 port)
+// Plataform headers
+#include "Window.h"
 #if defined(_WIN32)
 #include "DialogBoxUtil.h"
-#include "Window.h"
 #include "WindowMessageHandler.h"
 #endif
 
