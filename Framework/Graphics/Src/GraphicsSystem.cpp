@@ -228,6 +228,11 @@ std::vector<uint32_t> GraphicsSystem::ReadBackBuffer() const
 	{
 		pixels.resize(static_cast<size_t>(mWidth) * mHeight);
 		std::memcpy(pixels.data(), mapped, pixels.size() * sizeof(uint32_t));
+		// From BGRA to RGBA
+		for (uint32_t& pixel : pixels)
+		{
+			pixel = (pixel & 0xff00ff00u) | ((pixel & 0x00ff0000u) >> 16) | ((pixel & 0x000000ffu) << 16);
+		}
 		SDL_UnmapGPUTransferBuffer(mDevice, transfer);
 	}
 	else

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Colors.h"
 #include "Common.h"
 
 struct SDL_GPUTexture;
@@ -29,7 +30,7 @@ namespace Omega::Graphics
 		bool Initialize(uint32_t width, uint32_t height, Format format);
 		void Terminate();
 
-		void BeginRender();
+		void BeginRender(const Color& clearColor = { 0.5f, 0.5f, 0.5f, 1.0f });
 		void EndRender();
 
 		void BindPS(uint32_t slot);

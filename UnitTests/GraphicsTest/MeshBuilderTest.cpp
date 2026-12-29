@@ -43,4 +43,24 @@ namespace GraphicsTest
 			EXPECT_NE(std::ranges::find(cube.indices, vertex), cube.indices.end()) << "vertex " << vertex;
 		}
 	}
+
+	TEST(MeshBuilderTest, SkinnedMeshHasNoWeights)
+	{
+		const Mesh plane = MeshBuilder::CreatePlane(10.0f, 2, 2);
+		const SkinnedMesh skinned = MeshBuilder::ToSkinnedMesh(plane);
+
+		EXPECT_EQ(skinned.indices, plane.indices);
+		ASSERT_EQ(skinned.vertices.size(), plane.vertices.size());
+		for (size_t i = 0; i < plane.vertices.size(); ++i)
+		{
+			EXPECT_FLOAT_EQ(skinned.vertices[i].position.x, plane.vertices[i].position.x);
+			EXPECT_FLOAT_EQ(skinned.vertices[i].normal.y, plane.vertices[i].normal.y);
+			EXPECT_FLOAT_EQ(skinned.vertices[i].tangent.x, plane.vertices[i].tangent.x);
+			EXPECT_FLOAT_EQ(skinned.vertices[i].texcoord.y, plane.vertices[i].texcoord.y);
+			for (const float weight : skinned.vertices[i].boneWeights)
+			{
+				EXPECT_EQ(weight, 0.0f);
+			}
+		}
+	}
 }

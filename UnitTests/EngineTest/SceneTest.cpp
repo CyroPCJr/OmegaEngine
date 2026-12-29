@@ -138,4 +138,33 @@ namespace EngineTest
 		EXPECT_GT(GetFilledPart(0, HEIGHT), 0.05);
 		EXPECT_LT(GetFilledPart(0, HEIGHT), 0.5);
 	}
+
+	TEST_F(SceneTest, ClothHangsFromItsStartPosition)
+	{
+		Cloth cloth;
+		mCamera.SetPosition({ 0.0f, 0.0f, -20.0f });
+		ASSERT_NO_FATAL_FAILURE(DrawScene({
+			[&]
+			{
+				Cloth::Settings settings;
+				settings.path = "../../Assets/Textures/Brazil_flag.png";
+				settings.width = 10;
+				settings.height = 5;
+				settings.startPosition = { 0.0f, 3.0f, 0.0f };
+				cloth.Initialize(settings);
+				cloth.SetShowCloth(true);
+				cloth.SetShowTextureCloth(true);
+				for (int i = 0; i < 300; ++i)
+				{
+					cloth.Update(1.0f / 60.0f);
+				}
+			},
+			[&] { cloth.Render(mCamera); },
+			[&] { cloth.Terminate(); }
+		}));
+		if (IsSkipped()) return;
+		// The first row stays at the height 5.5, above the center of the camera
+		EXPECT_GT(GetFilledPart(0, HEIGHT / 2), 0.05);
+		EXPECT_LT(GetFilledPart(HEIGHT / 2, HEIGHT), 0.05);
+	}
 }

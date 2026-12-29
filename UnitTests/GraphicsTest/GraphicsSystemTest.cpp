@@ -574,8 +574,33 @@ namespace GraphicsTest
 			ExpectColor(GetPixel(0.5f, 0.5f), gray, 1);
 			target.Terminate();
 		}
+
+		// With another color, and nothing drawn in the target
+		RenderTarget target;
+		ASSERT_TRUE(target.Initialize(200, 100, RenderTarget::Format::RGBA_U8));
+		ASSERT_NO_FATAL_FAILURE(DrawFrame([&]
+		{
+			target.BeginRender(Colors::Blue);
+			target.EndRender();
+
+			vertexShader.Bind();
+			pixelShader.Bind();
+			target.BindPS(0);
+			mFirst.Draw();
+			target.UnBindPS(0);
+		}));
+		ExpectColor(GetPixel(0.0f, 0.0f), { 0, 0, 255, 255 }, 0);
+		target.Terminate();
+
 		vertexShader.Terminate();
 		pixelShader.Terminate();
+	}
+
+	// The debug UI draws in the main window and in windows of its own with one pipeline
+	TEST_F(GraphicsSystemTest, BackBufferHasTheFormatOfTheWindow)
+	{
+		SDL_GPUDevice* device = GraphicsSystem::Get()->get().GetDevice();
+		EXPECT_EQ(SDL_GetGPUSwapchainTextureFormat(device, mWindow.GetWindow()), GraphicsSystem::BACK_BUFFER_FORMAT);
 	}
 
 	TEST_F(GraphicsSystemTest, RenderTargetKeepsTheBackBuffer)
@@ -622,6 +647,15 @@ namespace GraphicsTest
 		// The line can be on either side of the exact row
 		const Pixel red{ 255, 0, 0, 255 };
 		EXPECT_TRUE(GetScenePixel(0.0f, 0.5f, 5.0f) == red || GetScenePixel(0.0f, 0.5f + 0.02f, 5.0f) == red || GetScenePixel(0.0f, 0.5f - 0.02f, 5.0f) == red);
+
+		// The last of two lines in the same place is the visible one
+		ASSERT_NO_FATAL_FAILURE(DrawFrame([this]
+		{
+			SimpleDraw::AddScreenLine(100.0f, 300.5f, 200.0f, 300.5f, Colors::Lime);
+			SimpleDraw::AddScreenLine(100.0f, 300.5f, 200.0f, 300.5f, Colors::Red);
+			SimpleDraw::Render(mCamera);
+		}));
+		EXPECT_EQ(std::count(mPixels.begin() + 300 * WIDTH, mPixels.begin() + 301 * WIDTH, Pixel{ 255, 0, 0, 255 }), 100);
 
 		// More than the buffer had, in one frame together with the 3D lines
 		ASSERT_NO_FATAL_FAILURE(DrawFrame([this]

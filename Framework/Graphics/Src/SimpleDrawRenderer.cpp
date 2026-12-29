@@ -6,6 +6,7 @@
 #include "PixelShader.h"
 #include "ConstantBuffer.h"
 #include "FrameVertices.h"
+#include "GpuContext.h"
 #include "VertexTypes.h"
 #include "GraphicsSystem.h"
 
@@ -84,7 +85,11 @@ namespace
 			mConstantBuffer.BindVS();
 
 			mesh.SetTopology(MeshBuffer::Topology::Lines);
+			// All of them have the same depth, and the last one has to be visible
+			GpuContext* context = GetGpuContext();
+			context->useDepth = false;
 			mesh.Draw(lineCount + faceCount, static_cast<uint32_t>(screenLines.size()));
+			context->useDepth = true;
 		}
 
 	private:
