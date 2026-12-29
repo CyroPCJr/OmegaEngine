@@ -596,6 +596,13 @@ namespace GraphicsTest
 		pixelShader.Terminate();
 	}
 
+	// The debug UI draws in the main window and in windows of its own with one pipeline
+	TEST_F(GraphicsSystemTest, BackBufferHasTheFormatOfTheWindow)
+	{
+		SDL_GPUDevice* device = GraphicsSystem::Get()->get().GetDevice();
+		EXPECT_EQ(SDL_GetGPUSwapchainTextureFormat(device, mWindow.GetWindow()), GraphicsSystem::BACK_BUFFER_FORMAT);
+	}
+
 	TEST_F(GraphicsSystemTest, RenderTargetKeepsTheBackBuffer)
 	{
 		InitializeRect(mFirst, -0.75f, -0.25f, 0.5f, Colors::Red);

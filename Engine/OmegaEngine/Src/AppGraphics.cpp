@@ -18,7 +18,10 @@ bool AppGraphics::Initialize(Core::Window& window)
 
 	auto& graphicsSystem = GraphicsSystem::Get()->get();
 	graphicsSystem.SetClearColor(Colors::Black); // default background color
-	if (!DebugUI::StaticInitialize(window, graphicsSystem.GetDevice(), GraphicsSystem::BACK_BUFFER_FORMAT, false, true))
+	// Outside of the main window, the debug UI has windows of its own, which it draws with the same pipeline.
+	// Some Vulkan drivers have another format there, and then the debug UI stays inside the main window.
+	const bool hasOwnWindows = SDL_GetGPUSwapchainTextureFormat(graphicsSystem.GetDevice(), window.GetWindow()) == GraphicsSystem::BACK_BUFFER_FORMAT;
+	if (!DebugUI::StaticInitialize(window, graphicsSystem.GetDevice(), GraphicsSystem::BACK_BUFFER_FORMAT, false, hasOwnWindows))
 	{
 		GraphicsSystem::StaticTerminate();
 		return false;
