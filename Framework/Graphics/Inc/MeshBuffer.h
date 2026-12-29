@@ -1,5 +1,7 @@
 #pragma once
 
+#include "D3DCommon.h"
+
 #include "Mesh.h"
 
 namespace Omega::Graphics

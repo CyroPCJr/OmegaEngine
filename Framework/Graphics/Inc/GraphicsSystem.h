@@ -1,5 +1,7 @@
 #pragma once
 
+#include "D3DCommon.h"
+
 #include "Colors.h"
 
 namespace Omega::Graphics {

@@ -16,5 +16,6 @@ else()
 endif()
 
 if(WIN32)
-	target_compile_definitions(OmegaOptions INTERFACE UNICODE _UNICODE)
+	# The engine uses the standard fopen and fscanf, because the _s versions only exist in MSVC.
+	target_compile_definitions(OmegaOptions INTERFACE UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS)
 endif()

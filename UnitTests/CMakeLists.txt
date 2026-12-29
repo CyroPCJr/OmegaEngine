@@ -18,5 +18,41 @@ add_executable(MathTest
 )
 target_link_libraries(MathTest PRIVATE Omega::Math GTest::gtest)
 
+add_executable(PhysicsTest
+	TestMain.cpp
+	PhysicsTest/PhysicsWorldTest.cpp
+)
+target_link_libraries(PhysicsTest PRIVATE Omega::Physics GTest::gtest)
+
+add_executable(AITest
+	TestMain.cpp
+	AITest/AgentTest.cpp
+	AITest/PathfindingTest.cpp
+)
+target_link_libraries(AITest PRIVATE Omega::AI GTest::gtest)
+
+# Converts a real .fbx with ModelImporter and then checks the files it wrote.
+set(CONVERTED_MODEL_DIR "${CMAKE_CURRENT_BINARY_DIR}/ConvertedModel")
+file(MAKE_DIRECTORY "${CONVERTED_MODEL_DIR}")
+add_test(NAME ModelImporter.ConvertFbx
+	COMMAND ModelImporter
+		"${PROJECT_SOURCE_DIR}/Assets/Models/Capoeira/Capoeira.fbx"
+		"${CONVERTED_MODEL_DIR}/Capoeira.model"
+)
+set_tests_properties(ModelImporter.ConvertFbx PROPERTIES FIXTURES_SETUP ConvertedModel TIMEOUT 60)
+
+add_executable(GraphicsTest
+	TestMain.cpp
+	GraphicsTest/ModelImporterTest.cpp
+)
+target_link_libraries(GraphicsTest PRIVATE Omega::GraphicsData GTest::gtest)
+target_compile_definitions(GraphicsTest PRIVATE
+	OMEGA_CONVERTED_MODEL="${CONVERTED_MODEL_DIR}/Capoeira.model"
+	OMEGA_EXPECTED_MODEL="${PROJECT_SOURCE_DIR}/Assets/Models/Capoeira/Capoeira.model"
+)
+
 gtest_discover_tests(CoreTest PROPERTIES TIMEOUT 60)
 gtest_discover_tests(MathTest PROPERTIES TIMEOUT 60)
+gtest_discover_tests(PhysicsTest PROPERTIES TIMEOUT 60)
+gtest_discover_tests(AITest PROPERTIES TIMEOUT 60)
+gtest_discover_tests(GraphicsTest PROPERTIES TIMEOUT 60 FIXTURES_REQUIRED ConvertedModel)

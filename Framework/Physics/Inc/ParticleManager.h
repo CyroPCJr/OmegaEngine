@@ -10,7 +10,7 @@ namespace Omega::Physics
 	{
 	public:
 		explicit ParticleManager() noexcept(false);
-		~ParticleManager() noexcept(false);
+		~ParticleManager();
 
 		ParticleManager(const ParticleManager&) = delete;
 		ParticleManager(ParticleManager&&) = delete;

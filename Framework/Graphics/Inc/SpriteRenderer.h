@@ -1,4 +1,6 @@
 #pragma once
+
+#include "D3DCommon.h"
 #include "TextureManager.h"
 #include "TextureTypes.h"
 #include <DirectXTK/Inc/CommonStates.h>

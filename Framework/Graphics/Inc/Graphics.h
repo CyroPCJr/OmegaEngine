@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Common.h"
+#include "D3DCommon.h"
 
 #include "GraphicsSystem.h"
 #include "VertexShader.h"
@@ -50,6 +50,8 @@
 
 // Model
 #include "MeshIO.h"
+#include "ModelData.h"
+#include "ModelLoader.h"
 #include "Model.h"
 
 // Sprite and TextureManager

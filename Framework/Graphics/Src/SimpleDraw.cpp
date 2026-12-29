@@ -1,13 +1,7 @@
 #include"Precompiled.h"
 #include"SimpleDraw.h"
 
-#include "Camera.h"
-#include "VertexShader.h"
-#include "PixelShader.h"
-#include "ConstantBuffer.h"
-#include "MeshBuffer.h"
 #include "VertexTypes.h"
-#include "GraphicsSystem.h"
 
 using namespace Omega;
 using namespace Omega::Math;
@@ -22,10 +16,6 @@ namespace Omega::Graphics
 
 		void Initialize(unsigned int maxVertexCount)
 		{
-			mVertexShader.Initialize("../../Assets/Shaders/SimpleDraw.fx", VertexPC::Format);
-			mPixelShader.Initialize("../../Assets/Shaders/SimpleDraw.fx");
-			mConstantBuffer.Initialize(sizeof(Matrix4));
-			mMeshBuffer.Initialize<VertexPC>(nullptr, maxVertexCount, true);
 			mLineVertices = make_unique<VertexPC[]>(maxVertexCount);
 			m2DLineVertices = make_unique<VertexPC[]>(maxVertexCount);
 			mFillVertices = make_unique<VertexPC[]>(static_cast<size_t>(maxVertexCount * 3));
@@ -35,13 +25,16 @@ namespace Omega::Graphics
 			mMaxVertexCount = maxVertexCount;
 		}
 
-		void Terminate()
+		void Clear()
 		{
-			mVertexShader.Terminate();
-			mPixelShader.Terminate();
-			mConstantBuffer.Terminate();
-			mMeshBuffer.Terminate();
+			mFillVertexCount = 0;
+			mVertexCount = 0;
+			m2DVertexCount = 0;
 		}
+
+		std::span<const VertexPC> GetLines() const { return { mLineVertices.get(), mVertexCount }; }
+		std::span<const VertexPC> GetFaces() const { return { mFillVertices.get(), mFillVertexCount }; }
+		std::span<const VertexPC> GetScreenLines() const { return { m2DLineVertices.get(), m2DVertexCount }; }
 
 		void AddLine(const Math::Vector3& v0, const Math::Vector3& v1, const Color& color)
 		{
@@ -508,58 +501,7 @@ namespace Omega::Graphics
 
 #pragma endregion
 
-		void Render(const Camera& camera)
-		{
-			auto matView = camera.GetViewMatrix();
-			auto matProj = camera.GetPerspectiveMatrix();
-			const auto& transform = Math::Transpose(matView * matProj);
-			mConstantBuffer.Update(&transform);
-			mConstantBuffer.BindVS(0);
-
-			mVertexShader.Bind();
-			mPixelShader.Bind();
-
-			//Draw 3D Lines
-			mMeshBuffer.Update(mLineVertices.get(), mVertexCount);
-			mMeshBuffer.SetTopology(MeshBuffer::Topology::Lines);
-			mMeshBuffer.Draw();
-
-			//Draw 3D Filled
-			mMeshBuffer.Update(mFillVertices.get(), mFillVertexCount);
-			mMeshBuffer.SetTopology(MeshBuffer::Topology::Triangles);
-			mMeshBuffer.Draw();
-
-			//Draw 2D Lines
-			const auto& system = GraphicsSystem::Get()->get();
-			const uint32_t w = system.GetBackBufferWidth();
-			const uint32_t h = system.GetBackBufferHeight();
-			Math::Matrix4 screenToNDC
-			{
-				2.0f / w, 0.0f, 0.0f, 0.0f,
-					0.0f, -2.0f / h, 0.0f, 0.0f,
-					0.0f, 0.0f, 1.0f, 0.0f,
-					-1.0f, 1.0f, 0.0f, 1.0f
-			};
-			auto transposeNDC = Math::Transpose(screenToNDC); // moved to local variable
-			mConstantBuffer.Update(&transposeNDC);
-			mConstantBuffer.BindVS();
-
-			mMeshBuffer.Update(m2DLineVertices.get(), m2DVertexCount);
-			mMeshBuffer.SetTopology(MeshBuffer::Topology::Lines);
-			mMeshBuffer.Draw();
-
-			mFillVertexCount = 0;
-			mVertexCount = 0;
-			m2DVertexCount = 0;
-		}
-
 	private:
-		Matrix4 mTransform = Matrix4::Identity;
-
-		MeshBuffer mMeshBuffer;
-		VertexShader mVertexShader;
-		PixelShader mPixelShader;
-		ConstantBuffer mConstantBuffer;
 		unique_ptr<VertexPC[]> mLineVertices;
 		unique_ptr<VertexPC[]> mFillVertices;
 		unique_ptr<VertexPC[]> m2DLineVertices;
@@ -572,15 +514,14 @@ namespace Omega::Graphics
 	unique_ptr<SimpleDrawImpl> sInstance{};
 }
 
-void SimpleDraw::StaticInitialize(uint32_t maxVertexCount)
+void SimpleDraw::InitializeBuffers(uint32_t maxVertexCount)
 {
 	sInstance = make_unique<SimpleDrawImpl>();
 	sInstance->Initialize(maxVertexCount);
 }
 
-void SimpleDraw::StaticTerminate()
+void SimpleDraw::TerminateBuffers()
 {
-	sInstance->Terminate();
 	sInstance.reset();
 }
 
@@ -702,7 +643,22 @@ void SimpleDraw::AddScreenCircle(float centerX, float centerY, float radius, con
 	sInstance->AddScreenCircle({ centerX,centerY }, radius, color);
 }
 
-void SimpleDraw::Render(const Camera& camera)
+void SimpleDraw::ClearBuffers()
 {
-	sInstance->Render(camera);
+	sInstance->Clear();
+}
+
+std::span<const VertexPC> SimpleDraw::GetLineVertices()
+{
+	return sInstance->GetLines();
+}
+
+std::span<const VertexPC> SimpleDraw::GetFaceVertices()
+{
+	return sInstance->GetFaces();
+}
+
+std::span<const VertexPC> SimpleDraw::GetScreenLineVertices()
+{
+	return sInstance->GetScreenLines();
 }

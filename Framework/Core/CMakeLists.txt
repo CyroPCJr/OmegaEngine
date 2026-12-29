@@ -1,6 +1,7 @@
 add_library(OmegaCore STATIC
 	Src/BlockAllocator.cpp
 	Src/DebugUtil.cpp
+	Src/FileUtil.cpp
 	Src/FpsHelper.cpp
 	Src/MetaArray.cpp
 	Src/MetaClass.cpp

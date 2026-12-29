@@ -19,7 +19,7 @@ The purpose to build this project to understand better how engines works under t
 
 ## How to use it
 
-The engine is being ported from Visual Studio to CMake, Ninja and Conan. For now, the CMake build covers `Core`, `Math` and their unit tests. `Graphics`, `Input`, `Physics`, `AI`, `OmegaEngine`, the tools and the examples have not been ported yet.
+The engine is being ported from Visual Studio to CMake, Ninja and Conan. For now, the CMake build covers `Core`, `Math`, `Physics`, `AI`, the `ModelImporter` tool and the unit tests. From `Graphics`, it covers only the part that does not touch the GPU: meshes, animations, model files and the vertices of `SimpleDraw`. `Input`, the drawing side of `Graphics`, `OmegaEngine` and the examples have not been ported yet.
 
 `Omega.sln` stays in the repository for reference only. It no longer builds on this branch. The last version for Visual Studio is on commit `4709ea1`.
 
@@ -48,6 +48,16 @@ ctest --preset debug
 For a release build, use `build_type=Release` and the `release` preset.
 
 On Windows, run `build\Debug\generators\conanbuild.bat` in the same Command Prompt before the CMake commands, so that Ninja can find the compiler.
+
+### Convert a model
+
+`ModelImporter` converts `.fbx`, `.obj` and `.dae` files to the format of the engine:
+
+```sh
+bin/Debug/ModelImporter Assets/Models/Capoeira/Capoeira.fbx Capoeira.model
+```
+
+It writes the `.model`, `.materialData`, `.skeleton` and `.animset` files, and the embedded textures, to the folder of the output file.
 
 ### VS Code
 
