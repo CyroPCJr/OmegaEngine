@@ -9,7 +9,7 @@ namespace Omega
 	class ColliderComponent final : public Component
 	{
 	public:
-		META_CLASS_DECLARE
+		META_DERIVED_DECLARE
 
 		void Initialize() override;
 		void Terminate() override;
@@ -32,6 +32,5 @@ namespace Omega
 		Math::AABB mAABB;
 		const TransformComponent* mTransformComponent = nullptr;
 		bool mIsDebugActivated = false;
-		char mPadding[3]{};
 	};
 }

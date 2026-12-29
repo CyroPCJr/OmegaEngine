@@ -79,7 +79,6 @@ namespace Omega
 		std::unique_ptr<GameObjectHandlePool> mGameObjectHandlePool;
 		bool mInitialized = false;
 		bool mUpdating = false;
-		char padding[2]{};
 	};
 
 }

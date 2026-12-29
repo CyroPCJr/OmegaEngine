@@ -79,6 +79,5 @@ namespace Omega
 		GameWorld* mWorld = nullptr;
 		GameObjectHandle mHandle;
 		bool mInitialized = false;
-		char padding[3]{};
 	};
 }

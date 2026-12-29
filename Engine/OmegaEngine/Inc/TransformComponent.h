@@ -7,7 +7,7 @@ namespace Omega
 	class TransformComponent final : public Component
 	{
 	public:
-		META_CLASS_DECLARE
+		META_DERIVED_DECLARE
 
 			// TODO : Ver como eh q usa isso nos videos do Peter
 			//SET_COMPONENT_ID(1)
@@ -27,7 +27,6 @@ namespace Omega
 
 	private:
 		bool mIsDebugActivated = false;
-		char mPadding[3]{};
 	};
 
 }
