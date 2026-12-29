@@ -1,81 +1,65 @@
 #include "Precompiled.h"
 #include "Window.h"
 
-using namespace Omega;
+#include "DebugUtil.h"
+
+// The examples have a standard main, so SDL must not replace it.
+#define SDL_MAIN_HANDLED
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+
 using namespace Omega::Core;
 
-namespace
+Window::~Window()
 {
-	static LRESULT CALLBACK WndProc(HWND handle, UINT message, WPARAM wparam, LPARAM lParam) noexcept
-	{
-		if (message == WM_DESTROY)
-		{
-			PostQuitMessage(0);
-			return 0;
-		}
-		return DefWindowProcA(handle, message, wparam, lParam);
-	}
+	OMEGAASSERT(mWindow == nullptr, "[Window] Terminate() must be called to clean up!");
 }
 
-void Window::Initialize(HINSTANCE instance, LPCSTR appName, uint32_t width, uint32_t height)
+bool Window::Initialize(const std::string& appName, uint32_t width, uint32_t height)
 {
-	mInstance = instance;
-	mAppName = appName;
-	// 3 step to create window
-	// 1) Register a "Window Class' with a Win32
-	// 2) Create Window instance of that class type
-	// 3) Retrive/dispatch/handle messages for this window
-	// Register class
-	WNDCLASSEXA classInfo{};
-	classInfo.cbSize = sizeof(WNDCLASSEXA);
-	classInfo.style = CS_HREDRAW | CS_VREDRAW;
-	classInfo.lpfnWndProc = WndProc;
-	classInfo.hInstance = instance;
-	classInfo.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
-	classInfo.hCursor = LoadCursor(nullptr, IDC_ARROW);
-	classInfo.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
-	classInfo.lpszClassName = appName;
-	classInfo.hIconSm = LoadIcon(nullptr, IDI_APPLICATION);
-	RegisterClassExA(&classInfo);
+	OMEGAASSERT(mWindow == nullptr, "[Window] Window already initialized!");
 
-	//  Compute the correct window dimension
-	RECT rc = { 0l,0l, static_cast<LONG>(width), static_cast<LONG>(height) };
-	AdjustWindowRect(&rc, WS_OVERLAPPEDWINDOW, FALSE);
+	SDL_SetMainReady();
+	if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
+	{
+		SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[Window] Failed to initialize SDL: %s", SDL_GetError());
+		return false;
+	}
 
-	const int screenWidth = GetSystemMetrics(SM_CXSCREEN);
-	const int screenHeight = GetSystemMetrics(SM_CYSCREEN);
-	const int winWidth = (rc.right - rc.left);
-	const int winHeight = (rc.bottom - rc.top);
-	const int posX = (screenWidth - winWidth) >> 1;
-	const int posY = (screenHeight - winHeight) >> 1;
+	mWindow = SDL_CreateWindow(appName.c_str(), static_cast<int>(width), static_cast<int>(height), SDL_WINDOW_RESIZABLE);
+	if (mWindow == nullptr)
+	{
+		SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[Window] Failed to create the window: %s", SDL_GetError());
+		SDL_QuitSubSystem(SDL_INIT_VIDEO);
+		return false;
+	}
 
-	// Create Window
-	mWindow = CreateWindowA(appName, appName, WS_OVERLAPPEDWINDOW, posX, posY, winWidth, winHeight, nullptr, nullptr, instance, nullptr);
-
-	ShowWindow(mWindow, SW_SHOWNORMAL);
-	SetCursorPos(screenHeight >> 1, screenHeight >> 1);
-	mActive = (mWindow != nullptr);
+	mActive = true;
+	return true;
 }
 
 void Window::Terminate() noexcept
 {
-	DestroyWindow(mWindow);
-	UnregisterClassA(mAppName.c_str(), mInstance);
+	if (mWindow == nullptr)
+	{
+		return;
+	}
 
+	SDL_DestroyWindow(mWindow);
+	SDL_QuitSubSystem(SDL_INIT_VIDEO);
 	mWindow = nullptr;
-	mInstance = nullptr;
+	mActive = false;
 }
 
-void Core::Window::ProcessMessage() noexcept
+void Window::ProcessMessage()
 {
-	MSG msg{};
-	while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE))
+	SDL_Event event{};
+	while (SDL_PollEvent(&event))
 	{
-		TranslateMessage(&msg);
-		DispatchMessageA(&msg);
-		if (WM_QUIT == msg.message)
+		if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
 		{
 			mActive = false;
 		}
+		mEvents.Notify(event);
 	}
 }

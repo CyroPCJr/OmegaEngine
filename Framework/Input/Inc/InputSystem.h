@@ -1,14 +1,18 @@
 #pragma once
 
 #include "InputTypes.h"
-#include <DirectXTK/Inc/GamePad.h>
+
+struct SDL_Gamepad;
+union SDL_Event;
+
+namespace Omega::Core { class Window; }
 
 namespace Omega::Input {
 
 	class InputSystem
 	{
 	public:
-		static void StaticInitialize(HWND window);
+		static void StaticInitialize(Core::Window& window);
 		static void StaticTerminate();
 		static std::optional <std::reference_wrapper<InputSystem>> Get();
 
@@ -19,7 +23,7 @@ namespace Omega::Input {
 		InputSystem(const InputSystem&) = delete;
 		InputSystem& operator=(const InputSystem&) = delete;
 
-		void Initialize(HWND window);
+		void Initialize(Core::Window& window);
 		void Terminate();
 
 		void Update();
@@ -79,16 +83,45 @@ namespace Omega::Input {
 		float GetRightAnalogY(int player) const;
 
 	private:
-		static LRESULT CALLBACK InputSystemMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
-		DirectX::GamePad::State mGamePadState[4]{};
+		// Copy of a gamepad at the last Update(). All zero when it is not connected.
+		struct GamePadState
+		{
+			bool connected = false;
+			bool a = false;
+			bool b = false;
+			bool x = false;
+			bool y = false;
+			bool leftShoulder = false;
+			bool rightShoulder = false;
+			bool dPadUp = false;
+			bool dPadDown = false;
+			bool dPadLeft = false;
+			bool dPadRight = false;
+			float leftTrigger = 0.0f;
+			float rightTrigger = 0.0f;
+			float leftX = 0.0f;
+			float leftY = 0.0f; // up is positive
+			float rightX = 0.0f;
+			float rightY = 0.0f; // up is positive
+		};
+
+		static constexpr int MaxGamePads = 4;
+
+		void HandleEvent(const SDL_Event& event);
+		void HandleMouseMove(int mouseX, int mouseY);
+		void ConnectGamePad(uint32_t deviceId);
+		void DisconnectGamePad(uint32_t deviceId);
+		const GamePadState& GetGamePadState(int player) const;
+
+		std::array<SDL_Gamepad*, MaxGamePads> mGamePads{};
+		std::array<GamePadState, MaxGamePads> mGamePadStates{};
 
 		bool mCurrKeys[512]{};
 		bool mPrevKeys[512]{};
 		bool mPressedKeys[512]{};
 
-		HWND mWindow = nullptr;
-
-		std::unique_ptr<DirectX::GamePad> mGamePad;
+		Core::Window* mWindow = nullptr;
+		Core::EventHandlerId mEventHandlerId = 0;
 
 		float mMouseWheel = 0.0f;
 
@@ -98,13 +131,11 @@ namespace Omega::Input {
 		int mPrevMouseY = -1;
 		int mMouseMoveX = 0;
 		int mMouseMoveY = 0;
-		int mPadding{0};
 
 		bool mClipMouseToWindow = false;
 
 		bool mCurrMouseButtons[3]{};
 		bool mPrevMouseButtons[3]{};
-		bool mSecondPadding{};
 		bool mPressedMouseButtons[3]{};
 
 		bool mMouseLeftEdge = false;

@@ -10,14 +10,22 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # Two levels below the root, so "../../Assets" also works when running from here.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_SOURCE_DIR}/bin/$<CONFIG>")
 
+option(OMEGA_BUILD_EXAMPLES "Build the examples" ON)
+
 include(CTest)
 include(cmake/OmegaOptions.cmake)
 
 find_package(RapidJSON CONFIG REQUIRED)
 find_package(assimp CONFIG REQUIRED)
+find_package(SDL3 CONFIG REQUIRED)
 
 add_subdirectory(Framework)
+add_subdirectory(Engine)
 add_subdirectory(Tools)
+
+if(OMEGA_BUILD_EXAMPLES)
+	add_subdirectory(Examples)
+endif()
 
 if(BUILD_TESTING)
 	find_package(GTest CONFIG REQUIRED)

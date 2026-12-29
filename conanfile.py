@@ -5,19 +5,29 @@ from conan.tools.cmake import CMakeDeps, CMakeToolchain, cmake_layout
 class OmegaEngineRecipe(ConanFile):
     name = "omegaengine"
     settings = "os", "compiler", "build_type", "arch"
-    # These Assimp formats are off because each one brings another library.
+    # Turned off because each one brings other libraries. Without Wayland, SDL uses
+    # XWayland on the Linux desktops that no longer have X11.
     default_options = {
-        f"assimp/*:with_{name}": False
-        for name in (
-            "3mf_exporter", "blend", "gltf_exporter", "ifc",
-            "m3d_exporter", "opengex", "pbrt_exporter",
-        )
+        "assimp/*:with_3mf_exporter": False,
+        "assimp/*:with_blend": False,
+        "assimp/*:with_gltf_exporter": False,
+        "assimp/*:with_ifc": False,
+        "assimp/*:with_m3d_exporter": False,
+        "assimp/*:with_opengex": False,
+        "assimp/*:with_pbrt_exporter": False,
+        "sdl/*:audio": False,
+        "sdl/*:camera": False,
+        "sdl/*:dbus": False,
+        "sdl/*:opengl": False,
+        "sdl/*:tray": False,
+        "sdl/*:wayland": False,
     }
 
     def requirements(self):
         self.requires("assimp/6.0.5")
         # Assimp asks for an older RapidJSON, but it also builds with this one.
         self.requires("rapidjson/cci.20250205", force=True)
+        self.requires("sdl/3.4.16")
 
     def build_requirements(self):
         self.test_requires("gtest/1.18.0")
