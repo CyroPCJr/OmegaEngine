@@ -59,7 +59,7 @@ size_t MetaClass::GetFieldCount() const noexcept
 
 void* MetaClass::Create() const
 {
-	OMEGAASSERT(mCreate == nullptr, "[MetaClass] -- No creation callable registered for '%s'.", GetName().c_str());
+	OMEGAASSERT(mCreate != nullptr, "[MetaClass] -- No creation callable registered for '%s'.", GetName().c_str());
 	return mCreate();
 }
 

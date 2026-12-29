@@ -127,4 +127,42 @@ namespace CoreTest
 		ASSERT_TRUE(metaField2 == metaClass->FindField(s));
 	}
 
+	TEST(MetaTest, TestMetaTypeDeserialize)
+	{
+		rapidjson::Document document;
+		document.Parse("2.5");
+		ASSERT_FALSE(document.HasParseError());
+
+		float value = 0.0f;
+		Meta::GetMetaType<float>()->Deserialize(&value, document);
+		EXPECT_FLOAT_EQ(value, 2.5f);
+	}
+
+	TEST(MetaTest, TestMetaClassDeserialize)
+	{
+		rapidjson::Document document;
+		document.Parse(R"({ "Position": 7.0, "Automatic": false })");
+		ASSERT_FALSE(document.HasParseError());
+
+		struct PublicCar : public Car
+		{
+			using Car::mPosition;
+			using Car::mAutomatic;
+		};
+
+		PublicCar car;
+		Car::StaticGetMetaClass()->Deserialize(static_cast<Car*>(&car), document);
+		EXPECT_FLOAT_EQ(car.mPosition, 7.0f);
+		EXPECT_FALSE(car.mAutomatic);
+	}
+
+	TEST(MetaTest, TestMetaClassCreate)
+	{
+		const Meta::MetaClass metaClass("Counter", sizeof(int), nullptr, {}, [] { return new int{ 42 }; });
+
+		const std::unique_ptr<int> instance(static_cast<int*>(metaClass.Create()));
+		ASSERT_NE(instance, nullptr);
+		EXPECT_EQ(*instance, 42);
+	}
+
 }
