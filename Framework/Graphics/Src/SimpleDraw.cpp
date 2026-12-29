@@ -8,6 +8,18 @@ using namespace Omega::Math;
 using namespace Omega::Graphics;
 using namespace std;
 
+namespace
+{
+	// Turns the Y axis to a direction, which has to be normalized
+	Matrix4 RotationFromYAxis(const Vector3& direction)
+	{
+		const float cosine = Dot(Vector3::YAxis, direction);
+		const Vector3 axis = Cross(Vector3::YAxis, direction);
+		// Up and down have no such axis, and any horizontal one works
+		return Matrix4::RotationAxis(Magnitude(axis) > 0.0001f ? axis : Vector3::XAxis, acosf(Clamp(cosine, -1.0f, 1.0f)));
+	}
+}
+
 namespace Omega::Graphics
 {
 	class SimpleDrawImpl
@@ -18,7 +30,7 @@ namespace Omega::Graphics
 		{
 			mLineVertices = make_unique<VertexPC[]>(maxVertexCount);
 			m2DLineVertices = make_unique<VertexPC[]>(maxVertexCount);
-			mFillVertices = make_unique<VertexPC[]>(static_cast<size_t>(maxVertexCount * 3));
+			mFillVertices = make_unique<VertexPC[]>(maxVertexCount);
 			mVertexCount = 0u;
 			m2DVertexCount = 0u;
 			mFillVertexCount = 0u;
@@ -47,7 +59,7 @@ namespace Omega::Graphics
 
 		void AddFace(const Math::Vector3& v0, const  Math::Vector3& v1, const  Math::Vector3& v2, const Color& color)
 		{
-			if (mFillVertexCount + 3u < mFillVertexCount)
+			if (mFillVertexCount + 3u <= mMaxVertexCount)
 			{
 				mFillVertices[mFillVertexCount++] = VertexPC{ v0, color };
 				mFillVertices[mFillVertexCount++] = VertexPC{ v1, color };
@@ -295,9 +307,7 @@ namespace Omega::Graphics
 			std::vector<Math::Vector3> list;
 
 			const Math::Vector3& d = Math::Normalize(direction);
-			float angle = acosf(Math::Dot(d, Math::Vector3::YAxis));
-			Math::Vector3 rotationAxis = Math::Cross(Math::Vector3::YAxis, d);
-			Math::Matrix4 rotationMatrix = Math::Matrix4::RotationAxis(rotationAxis, angle);
+			Math::Matrix4 rotationMatrix = RotationFromYAxis(d);
 
 			for (int y = 0; y <= rings; ++y)
 			{
@@ -384,9 +394,7 @@ namespace Omega::Graphics
 			std::vector<Math::Vector3> list;
 
 			Math::Vector3 d = Math::Normalize(direction);
-			float angle = acosf(Math::Dot(Math::Vector3::YAxis, d));
-			Math::Vector3 rotationAxis = Math::Cross(Math::Vector3::YAxis, d);
-			Math::Matrix4 rotationMatrix = Math::Matrix4::RotationAxis(rotationAxis, angle);
+			Math::Matrix4 rotationMatrix = RotationFromYAxis(d);
 
 			for (float theta = 0; theta <= Math::Constants::TwoPi; theta += thetaIncrement)
 			{
@@ -411,7 +419,7 @@ namespace Omega::Graphics
 				{
 					Math::Vector3 heightVec = Math::TransformNormal(Math::Vector3{ 0.0f, height, 0.0f }, rotationMatrix) + base;
 					AddFace(list[i], heightVec, list[i + 1], color);
-					AddFace(list[i], list[i + 1], heightVec, color);
+					AddFace(list[i], list[i + 1], base, color);
 				}
 			}
 		}

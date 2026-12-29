@@ -1,5 +1,5 @@
 # The part of Graphics that does not touch the GPU: meshes, animations, model files
-# and the vertices collected by SimpleDraw. The Direct3D 11 sources are not built yet.
+# and the vertices collected by SimpleDraw.
 add_library(OmegaGraphicsData STATIC
 	Src/Animation.cpp
 	Src/AnimationBuilder.cpp
