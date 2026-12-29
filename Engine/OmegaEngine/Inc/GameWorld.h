@@ -1,11 +1,10 @@
 #pragma once
 
 #include "GameObjectFactory.h"
+#include "Service.h"
 
 namespace Omega
 {
-	class Service;
-
 	class GameWorld final
 	{
 	public:

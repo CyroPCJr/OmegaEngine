@@ -25,9 +25,7 @@ void App::Run(const AppConfig& appConfig)
 	LOG("App -- Registering meta types ...");
 	Core::StaticMetaRegister();
 	Math::StaticMetaRegister();
-#if defined(OMEGA_HAS_RENDERER)
 	Omega::StaticMetaRegister();
-#endif
 
 	// The paths of the assets start two levels above the executable, wherever it was called from
 	if (const char* basePath = SDL_GetBasePath())

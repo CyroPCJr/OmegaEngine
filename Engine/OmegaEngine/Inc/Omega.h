@@ -10,9 +10,6 @@
 #include "App.h"
 #include "AppState.h"
 
-// Defined when all of Graphics is ported, which everything below needs
-#if defined(OMEGA_HAS_RENDERER)
-
 // Component heardes
 #include "ColliderComponent.h"
 #include "TransformComponent.h"
@@ -35,8 +32,6 @@
 #include "GameObjectFactory.h"
 #include "GameWorld.h"
 #include "Service.h"
-
-#endif
 
 namespace Omega 
 {

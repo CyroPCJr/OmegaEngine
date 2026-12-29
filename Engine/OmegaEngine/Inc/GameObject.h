@@ -1,8 +1,9 @@
 #pragma once
 
+#include "Component.h"
+
 namespace Omega
 {
-	class Component;
 	class GameObject;
 	class GameWorld;
 

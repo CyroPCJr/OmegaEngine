@@ -1,3 +1,4 @@
+#include "Precompiled.h"
 #include "Skydome.h"
 
 using namespace Omega;
@@ -15,14 +16,14 @@ void Skydome::Initialize(const std::filesystem::path& texturePath)
 
 	std::filesystem::path rootImages = L"../../Assets/Textures";
 	mSamplers.Initialize(Sampler::Filter::Anisotropic, Sampler::AddressMode::Wrap);
-	//TODO: corrigir isso e executar o ctor ao inves do metodo Initialize
-	//mSkyDomeTexture.Initialize(rootImages / texturePath);
+	mSkyDomeTexture.emplace(rootImages / texturePath);
 	mConstantBufferSkyDome.Initialize(sizeof(Matrix4));
 }
 
 void Skydome::SetSize(float radius, int rings, int slices)
 {
 	MeshPX mMeshSkyDome = MeshBuilder::CreateSpherePX(radius, rings, slices, false);
+	mMeshBufferSkyDome.Terminate();
 	mMeshBufferSkyDome.Initialize(mMeshSkyDome);
 }
 
@@ -38,7 +39,7 @@ void Skydome::Render(const Camera& camera)
 	mConstantBufferSkyDome.BindPS();
 	mVSSkyDome.Bind();
 	mPSSkyDome.Bind();
-	mSkyDomeTexture.BindPS();
+	mSkyDomeTexture->BindPS();
 	mSamplers.BindPS();
 
 	mConstantBufferSkyDome.Update(&transposeSkyDome);
@@ -53,6 +54,7 @@ void Skydome::Update(const Camera& camera)
 void Skydome::Terminate()
 {
 	mConstantBufferSkyDome.Terminate();
+	mSkyDomeTexture.reset();
 	mSamplers.Terminate();
 	mPSSkyDome.Terminate();
 	mVSSkyDome.Terminate();

@@ -1,8 +1,6 @@
 #include "Precompiled.h"
 #include "TransformComponent.h"
 
-#include <ImGui\Inc\imgui.h>
-
 using namespace Omega;
 using namespace Omega::Math;
 using namespace Omega::Graphics;
@@ -23,7 +21,7 @@ void TransformComponent::Terminate()
 {
 }
 
-void TransformComponent::Update(float deltaTime)
+void TransformComponent::Update([[maybe_unused]] float deltaTime)
 {
 }
 

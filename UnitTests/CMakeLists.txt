@@ -45,6 +45,8 @@ target_link_libraries(InputTest PRIVATE Omega::Input SDL3::SDL3 GTest::gtest)
 add_executable(EngineTest
 	TestMain.cpp
 	EngineTest/AppTest.cpp
+	EngineTest/GameWorldTest.cpp
+	EngineTest/SceneTest.cpp
 )
 target_link_libraries(EngineTest PRIVATE Omega::Engine SDL3::SDL3 GTest::gtest)
 
