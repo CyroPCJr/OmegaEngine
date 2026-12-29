@@ -10,4 +10,4 @@ target_link_libraries(GpuProofScene PUBLIC Omega::GraphicsData SDL3::SDL3)
 add_dependencies(GpuProofScene GpuProofShaders)
 
 add_executable(GpuProof Main.cpp)
-target_link_libraries(GpuProof PRIVATE GpuProofScene Omega::Input)
+target_link_libraries(GpuProof PRIVATE GpuProofScene Omega::Graphics Omega::Input)
