@@ -64,6 +64,18 @@ target_compile_definitions(GraphicsTest PRIVATE
 	OMEGA_EXPECTED_MODEL="${PROJECT_SOURCE_DIR}/Assets/Models/Capoeira/Capoeira.model"
 )
 
+if(OMEGA_BUILD_EXAMPLES)
+	add_executable(GpuProofTest
+		TestMain.cpp
+		GpuProofTest/GpuSceneTest.cpp
+	)
+	target_link_libraries(GpuProofTest PRIVATE GpuProofScene GTest::gtest)
+	# On Linux, the offscreen driver gives access to Vulkan without a screen.
+	gtest_discover_tests(GpuProofTest PROPERTIES TIMEOUT 60
+		ENVIRONMENT "$<$<PLATFORM_ID:Linux>:SDL_VIDEO_DRIVER=offscreen>"
+	)
+endif()
+
 # The dummy video driver creates windows without a screen, which CI does not have.
 set(NO_SCREEN ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
 gtest_discover_tests(CoreTest PROPERTIES TIMEOUT 60 ${NO_SCREEN})

@@ -14,6 +14,7 @@ option(OMEGA_BUILD_EXAMPLES "Build the examples" ON)
 
 include(CTest)
 include(cmake/OmegaOptions.cmake)
+include(cmake/OmegaShaders.cmake)
 
 find_package(RapidJSON CONFIG REQUIRED)
 find_package(assimp CONFIG REQUIRED)

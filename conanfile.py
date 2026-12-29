@@ -31,6 +31,9 @@ class OmegaEngineRecipe(ConanFile):
 
     def build_requirements(self):
         self.test_requires("gtest/1.18.0")
+        # They convert the HLSL shaders to Vulkan and Metal.
+        self.tool_requires("glslang/1.4.357.0", options={"enable_optimizer": False})
+        self.tool_requires("spirv-cross/1.4.357.0")
 
     def layout(self):
         # The same folders on every platform: build/Debug and build/Release.
