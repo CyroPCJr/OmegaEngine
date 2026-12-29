@@ -6,6 +6,7 @@ add_library(OmegaGraphicsData STATIC
 	Src/AnimationClip.cpp
 	Src/AnimationIO.cpp
 	Src/AnimationUtil.cpp
+	Src/MeshBuilder.cpp
 	Src/MeshIO.cpp
 	Src/ModelLoader.cpp
 	Src/SimpleDraw.cpp
