@@ -544,8 +544,16 @@ namespace GraphicsTest
 		ASSERT_TRUE(vertexShader.Initialize("PostProcessing.fx", VertexPX::Format));
 		ASSERT_TRUE(pixelShader.Initialize("PostProcessing.fx", "PSNoProcessing"));
 
-		for (const auto format : { RenderTarget::Format::RGBA_U8, RenderTarget::Format::RGBA_F16 })
+		struct Case
 		{
+			RenderTarget::Format format;
+			bool onlyRed; // the other channels are read as 0
+		};
+		for (const auto& [format, onlyRed] : { Case{ RenderTarget::Format::RGBA_U8, false }, Case{ RenderTarget::Format::RGBA_F16, false },
+			Case{ RenderTarget::Format::RGBA_U32, false }, Case{ RenderTarget::Format::R_F16, true }, Case{ RenderTarget::Format::R_S32, true } })
+		{
+			SCOPED_TRACE(static_cast<int>(format));
+			const Pixel gray = onlyRed ? Pixel{ 128, 0, 0, 255 } : Pixel{ 128, 128, 128, 255 };
 			RenderTarget target;
 			ASSERT_TRUE(target.Initialize(200, 100, format));
 			ASSERT_NO_FATAL_FAILURE(DrawFrame([&]
@@ -562,8 +570,8 @@ namespace GraphicsTest
 				target.UnBindPS(0);
 			}));
 			ExpectColor(GetPixel(-0.5f, 0.5f), { 255, 0, 0, 255 }, 1);
-			ExpectColor(GetPixel(-0.5f, -0.5f), { 128, 128, 128, 255 }, 1);
-			ExpectColor(GetPixel(0.5f, 0.5f), { 128, 128, 128, 255 }, 1);
+			ExpectColor(GetPixel(-0.5f, -0.5f), gray, 1);
+			ExpectColor(GetPixel(0.5f, 0.5f), gray, 1);
 			target.Terminate();
 		}
 		vertexShader.Terminate();
