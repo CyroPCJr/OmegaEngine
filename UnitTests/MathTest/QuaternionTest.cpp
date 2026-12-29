@@ -385,4 +385,18 @@ namespace MathTest
 		ASSERT_NEAR(q.w, 0.7071068f, tolerance);
 
 	}
+
+	TEST(QuaterionTest, RotationFromToOppositeDirections)
+	{
+		constexpr float rotationTolerance = 0.00001f;
+		// Z is parallel to the first axis that the function tries, so it covers the fallback.
+		for (const Vector3& from : { Vector3::XAxis, Vector3::YAxis, Vector3::ZAxis })
+		{
+			const Quaternion q = Quaternion::RotationFromTo(from, -from);
+			const Vector3 rotated = TransformNormal(from, Matrix4::RotationQuaternion(q));
+			ASSERT_NEAR(rotated.x, -from.x, rotationTolerance);
+			ASSERT_NEAR(rotated.y, -from.y, rotationTolerance);
+			ASSERT_NEAR(rotated.z, -from.z, rotationTolerance);
+		}
+	}
 }
