@@ -1,6 +1,6 @@
 // Description: Simple Shader applies transformation.
 
-cbuffer TransformBuffer : register(b0)
+cbuffer TransformBuffer : register(b0, UNIFORM_SPACE)
 {
 	matrix WVP;
 }
@@ -12,7 +12,8 @@ struct VS_OUTPUT
 };
 
 // Vertex shaders
-VS_OUTPUT VS(float3 position : POSITION, float4 color : COLOR)
+// SDL only accepts TEXCOORD in the vertex input, numbered in the order of the attributes
+VS_OUTPUT VS(float3 position : TEXCOORD0, float4 color : TEXCOORD1)
 {
 	VS_OUTPUT output;
 	output.position = mul(float4(position, 1.0f), WVP);

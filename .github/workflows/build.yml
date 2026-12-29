@@ -33,7 +33,7 @@ jobs:
         with:
           python-version: "3.13"
 
-      # Assimp and SDL are built from source, which takes minutes.
+      # Assimp, SDL and the shader tools are built from source, which takes minutes.
       - uses: actions/cache@v4
         with:
           path: ~/.conan2/p
@@ -44,6 +44,11 @@ jobs:
           pip install "conan>=2.36,<3"
           conan profile detect
           conan install . -s build_type=${{ matrix.build_type }} -s compiler.cppstd=23 --build=missing -c tools.system.package_manager:mode=install -c tools.system.package_manager:sudo=True
+
+      # A Vulkan driver that runs on the CPU, to draw in the tests
+      - name: Install Vulkan (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
 
       - name: Select preset
         shell: bash
@@ -65,4 +70,6 @@ jobs:
           cmake --build --preset %PRESET% || exit /b 1
 
       - name: Test
+        env:
+          OMEGA_REQUIRE_GPU: 1
         run: ctest --preset ${{ env.PRESET }}
