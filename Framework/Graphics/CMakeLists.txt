@@ -39,8 +39,10 @@ add_library(OmegaGraphics STATIC
 	Src/MeshBuffer.cpp
 	Src/PixelShader.cpp
 	Src/RasterizerState.cpp
+	Src/RenderTarget.cpp
 	Src/Sampler.cpp
 	Src/ShaderProgram.cpp
+	Src/SimpleDrawRenderer.cpp
 	Src/Texture.cpp
 	Src/TextureManager.cpp
 	Src/VertexShader.cpp

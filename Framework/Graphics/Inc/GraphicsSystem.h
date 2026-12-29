@@ -39,6 +39,9 @@ namespace Omega::Graphics {
 		void BeginRender(Core::FpsHelper& funcBeginFrame);
 		void EndRender(Core::FpsHelper& funcEndFrame);
 
+		// Draws to the back buffer again, after a RenderTarget
+		void ResetRenderTarget();
+
 		void ToggleFullscreen();
 
 		void SetClearColor(const Color& clearColor) noexcept { mClearColor = clearColor; }

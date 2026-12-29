@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GraphicsSystem.h"
+#include "RenderTarget.h"
 #include "VertexShader.h"
 #include "PixelShader.h"
 #include "ConstantBuffer.h"
@@ -54,7 +55,6 @@
 
 // These still depend on Direct3D 11. The macro is defined when all of them are ported.
 #if defined(OMEGA_HAS_RENDERER)
-#include "RenderTarget.h"
 #include "ObjLoader.h"
 #include "Animator.h"
 #include "Model.h"

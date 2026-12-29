@@ -168,6 +168,11 @@ void GraphicsSystem::Present()
 	SDL_BlitGPUTexture(commands, &blit);
 }
 
+void GraphicsSystem::ResetRenderTarget()
+{
+	mContext->SetTarget({ mBackBuffer, mDepthBuffer, BACK_BUFFER_FORMAT });
+}
+
 void GraphicsSystem::ToggleFullscreen()
 {
 	const bool fullscreen = (SDL_GetWindowFlags(mWindow) & SDL_WINDOW_FULLSCREEN) != 0;

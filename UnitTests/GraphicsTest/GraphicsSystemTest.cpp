@@ -433,6 +433,100 @@ namespace GraphicsTest
 		EXPECT_EQ(graphics.ReadBackBuffer().size(), static_cast<size_t>(width) * static_cast<size_t>(height));
 	}
 
+	TEST_F(GraphicsSystemTest, RenderTargetBecomesATexture)
+	{
+		// The whole screen, with the image upright
+		const VertexPX quad[] =
+		{
+			{ { -1.0f, 1.0f, 0.5f }, 0.0f, 0.0f }, { { 1.0f, 1.0f, 0.5f }, 1.0f, 0.0f }, { { 1.0f, -1.0f, 0.5f }, 1.0f, 1.0f },
+			{ { -1.0f, 1.0f, 0.5f }, 0.0f, 0.0f }, { { 1.0f, -1.0f, 0.5f }, 1.0f, 1.0f }, { { -1.0f, -1.0f, 0.5f }, 0.0f, 1.0f }
+		};
+		mFirst.Initialize(quad, 6u);
+		mMeshes.push_back(&mFirst);
+		// Nearer than the quad, so it only works if each target has its own depth
+		InitializeRect(mSecond, -0.75f, -0.25f, 0.1f, Colors::Red);
+		VertexShader vertexShader;
+		PixelShader pixelShader;
+		ASSERT_TRUE(vertexShader.Initialize("PostProcessing.fx", VertexPX::Format));
+		ASSERT_TRUE(pixelShader.Initialize("PostProcessing.fx", "PSNoProcessing"));
+
+		for (const auto format : { RenderTarget::Format::RGBA_U8, RenderTarget::Format::RGBA_F16 })
+		{
+			RenderTarget target;
+			ASSERT_TRUE(target.Initialize(200, 100, format));
+			ASSERT_NO_FATAL_FAILURE(DrawFrame([&]
+			{
+				target.BeginRender();
+				mTransformBuffer.Update(Transpose(Matrix4::Translation({ 0.0f, 0.5f, 0.0f })));
+				mSecond.Draw();
+				target.EndRender();
+
+				vertexShader.Bind();
+				pixelShader.Bind();
+				target.BindPS(0);
+				mFirst.Draw();
+				target.UnBindPS(0);
+			}));
+			ExpectColor(GetPixel(-0.5f, 0.5f), { 255, 0, 0, 255 }, 1);
+			ExpectColor(GetPixel(-0.5f, -0.5f), { 128, 128, 128, 255 }, 1);
+			ExpectColor(GetPixel(0.5f, 0.5f), { 128, 128, 128, 255 }, 1);
+			target.Terminate();
+		}
+		vertexShader.Terminate();
+		pixelShader.Terminate();
+	}
+
+	TEST_F(GraphicsSystemTest, RenderTargetKeepsTheBackBuffer)
+	{
+		InitializeRect(mFirst, -0.75f, -0.25f, 0.5f, Colors::Red);
+		InitializeRect(mSecond, 0.25f, 0.75f, 0.5f, Colors::Blue);
+		RenderTarget target;
+		ASSERT_TRUE(target.Initialize(200, 100, RenderTarget::Format::R_F16));
+		ASSERT_NO_FATAL_FAILURE(DrawFrame([&]
+		{
+			mFirst.Draw();
+			target.BeginRender();
+			mFirst.Draw();
+			target.EndRender();
+			mSecond.Draw();
+		}));
+		target.Terminate();
+		ExpectColor(GetPixel(-0.5f, 0.0f), { 255, 0, 0, 255 }, 0);
+		ExpectColor(GetPixel(0.0f, 0.0f), BACKGROUND, 0);
+		ExpectColor(GetPixel(0.5f, 0.0f), { 0, 0, 255, 255 }, 0);
+	}
+
+	TEST_F(GraphicsSystemTest, EveryRenderTargetFormatExists)
+	{
+		for (const auto format : { RenderTarget::Format::RGBA_U8, RenderTarget::Format::RGBA_F16, RenderTarget::Format::RGBA_U32,
+			RenderTarget::Format::R_F16, RenderTarget::Format::R_S32 })
+		{
+			RenderTarget target;
+			EXPECT_TRUE(target.Initialize(16, 16, format)) << static_cast<int>(format);
+			target.Terminate();
+		}
+	}
+
+	TEST_F(GraphicsSystemTest, SimpleDrawShowsLines)
+	{
+		SimpleDraw::StaticInitialize(1000);
+		ASSERT_NO_FATAL_FAILURE(DrawFrame([this]
+		{
+			SimpleDraw::AddLine({ -1.0f, 0.5f, 5.0f }, { 1.0f, 0.5f, 5.0f }, Colors::Red);
+			SimpleDraw::AddScreenLine(100.0f, 300.5f, 200.0f, 300.5f, Colors::Lime);
+			SimpleDraw::Render(mCamera);
+		}));
+		EXPECT_EQ(std::count(mPixels.begin() + 300 * WIDTH, mPixels.begin() + 301 * WIDTH, Pixel{ 0, 255, 0, 255 }), 100);
+		// The line can be on either side of the exact row
+		const Pixel red{ 255, 0, 0, 255 };
+		EXPECT_TRUE(GetScenePixel(0.0f, 0.5f, 5.0f) == red || GetScenePixel(0.0f, 0.5f + 0.02f, 5.0f) == red || GetScenePixel(0.0f, 0.5f - 0.02f, 5.0f) == red);
+
+		// Render empties the buffers
+		ASSERT_NO_FATAL_FAILURE(DrawFrame([this] { SimpleDraw::Render(mCamera); }));
+		EXPECT_EQ(std::count(mPixels.begin(), mPixels.end(), BACKGROUND), static_cast<int64_t>(mPixels.size()));
+		SimpleDraw::StaticTerminate();
+	}
+
 	// Metal compiles the shaders here, and the pipelines check that the two stages match
 	TEST_F(GraphicsSystemTest, EveryShaderDraws)
 	{

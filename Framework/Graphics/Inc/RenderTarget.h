@@ -1,6 +1,8 @@
 #pragma once
 
-#include "D3DCommon.h"
+#include "Common.h"
+
+struct SDL_GPUTexture;
 
 namespace Omega::Graphics
 {
@@ -23,7 +25,8 @@ namespace Omega::Graphics
 		RenderTarget(const RenderTarget&) = delete;
 		RenderTarget& operator=(const RenderTarget&) = delete;
 
-		void Initialize(uint32_t width, uint32_t height, Format fomat);
+		// Returns false, and logs the reason, when it fails
+		bool Initialize(uint32_t width, uint32_t height, Format format);
 		void Terminate();
 
 		void BeginRender();
@@ -32,15 +35,12 @@ namespace Omega::Graphics
 		void BindPS(uint32_t slot);
 		void UnBindPS(uint32_t slot);
 
-		void* GetShaderResourceView() const { return mShaderResourceView; };
+		// Also the ImTextureID for ImGui::Image
+		SDL_GPUTexture* GetTexture() const { return mTexture; }
 
 	private:
-		void SetDeviceInitialize(D3D11_TEXTURE2D_DESC* desc);
-
-		ID3D11ShaderResourceView* mShaderResourceView = nullptr;
-		ID3D11RenderTargetView* mRenderTargetView = nullptr;
-		ID3D11DepthStencilView* mDepthStencilView = nullptr;
-		D3D11_VIEWPORT mViewPort;
-		D3D11_MAPPED_SUBRESOURCE mSubResource;
+		SDL_GPUTexture* mTexture = nullptr;
+		SDL_GPUTexture* mDepthTexture = nullptr;
+		Format mFormat = Format::RGBA_U8;
 	};
 }
