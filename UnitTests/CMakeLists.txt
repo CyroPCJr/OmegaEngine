@@ -59,6 +59,7 @@ add_executable(GraphicsTest
 	GraphicsTest/DebugUITest.cpp
 	GraphicsTest/MeshBuilderTest.cpp
 	GraphicsTest/ModelImporterTest.cpp
+	GraphicsTest/SimpleDrawTest.cpp
 )
 target_link_libraries(GraphicsTest PRIVATE Omega::Graphics GTest::gtest)
 target_compile_definitions(GraphicsTest PRIVATE
