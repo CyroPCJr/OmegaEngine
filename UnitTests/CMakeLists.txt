@@ -1,5 +1,9 @@
 include(GoogleTest)
 
+# The build runs each test program to list its tests. The default limit of 5 seconds is too short
+# for a busy Windows runner.
+set(DISCOVERY DISCOVERY_TIMEOUT 60)
+
 add_executable(CoreTest
 	TestMain.cpp
 	CoreTest/BlockAllocatorTest.cpp
@@ -72,10 +76,10 @@ set(GPU_WITHOUT_SCREEN ENVIRONMENT "$<$<PLATFORM_ID:Linux>:SDL_VIDEO_DRIVER=offs
 
 # The dummy video driver creates windows without a screen, which CI does not have.
 set(NO_SCREEN ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
-gtest_discover_tests(CoreTest PROPERTIES TIMEOUT 60 ${NO_SCREEN})
-gtest_discover_tests(MathTest PROPERTIES TIMEOUT 60)
-gtest_discover_tests(PhysicsTest PROPERTIES TIMEOUT 60)
-gtest_discover_tests(AITest PROPERTIES TIMEOUT 60)
-gtest_discover_tests(InputTest PROPERTIES TIMEOUT 60 ${NO_SCREEN})
-gtest_discover_tests(EngineTest PROPERTIES TIMEOUT 60 ${GPU_WITHOUT_SCREEN})
-gtest_discover_tests(GraphicsTest PROPERTIES TIMEOUT 60 FIXTURES_REQUIRED ConvertedModel ${GPU_WITHOUT_SCREEN})
+gtest_discover_tests(CoreTest ${DISCOVERY} PROPERTIES TIMEOUT 60 ${NO_SCREEN})
+gtest_discover_tests(MathTest ${DISCOVERY} PROPERTIES TIMEOUT 60)
+gtest_discover_tests(PhysicsTest ${DISCOVERY} PROPERTIES TIMEOUT 60)
+gtest_discover_tests(AITest ${DISCOVERY} PROPERTIES TIMEOUT 60)
+gtest_discover_tests(InputTest ${DISCOVERY} PROPERTIES TIMEOUT 60 ${NO_SCREEN})
+gtest_discover_tests(EngineTest ${DISCOVERY} PROPERTIES TIMEOUT 60 ${GPU_WITHOUT_SCREEN})
+gtest_discover_tests(GraphicsTest ${DISCOVERY} PROPERTIES TIMEOUT 60 FIXTURES_REQUIRED ConvertedModel ${GPU_WITHOUT_SCREEN})
