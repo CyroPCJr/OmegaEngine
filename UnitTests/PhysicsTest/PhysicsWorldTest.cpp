@@ -81,6 +81,43 @@ namespace PhysicsTest
 		EXPECT_FLOAT_EQ(particleB->position.x, 3.0f);
 	}
 
+	TEST_F(PhysicsWorldTest, OnlyParticlesInUseAreInTheWorld)
+	{
+		auto& particleManager = mWorld.GetParticleManager();
+		EXPECT_TRUE(particleManager.GetAllParticles().empty());
+
+		particleManager.ShotStickParticles();
+		EXPECT_EQ(particleManager.GetAllParticles().size(), 2u);
+
+		particleManager.BurstParticles();
+		EXPECT_EQ(particleManager.GetAllParticles().size(), particleManager.GetPoolParticle().Size());
+
+		mWorld.Clear();
+		EXPECT_TRUE(particleManager.GetAllParticles().empty());
+	}
+
+	TEST_F(PhysicsWorldTest, AddedParticlesMoveAndCanBeMoreThanThePool)
+	{
+		auto& particleManager = mWorld.GetParticleManager();
+		const size_t count = particleManager.GetPoolParticle().Size() * 2;
+		for (size_t i = 0; i < count; ++i)
+		{
+			particleManager.AddParticle({ static_cast<float>(i), 10.0f, 0.0f });
+		}
+		Step(1);
+
+		const auto particles = particleManager.GetAllParticles();
+		ASSERT_EQ(particles.size(), count);
+		for (size_t i = 0; i < count; ++i)
+		{
+			EXPECT_FLOAT_EQ(particles[i]->position.x, static_cast<float>(i));
+			EXPECT_LT(particles[i]->position.y, 10.0f);
+		}
+
+		mWorld.Clear(true);
+		EXPECT_TRUE(particleManager.GetAllParticles().empty());
+	}
+
 	TEST_F(PhysicsWorldTest, TestDebugDraw)
 	{
 		mWorld.GetParticleManager().ShotStickParticles();

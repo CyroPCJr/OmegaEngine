@@ -95,4 +95,39 @@ namespace AITest
 		stateMachine.ChangeState("On");
 		EXPECT_EQ(light.changes, 2);
 	}
+
+	TEST(AIWorldTest, FindsNeighborsNearTheEdges)
+	{
+		AIWorld world;
+		world.Initialize({ { 200.0f, 200.0f }, 100.0f });
+		Agent topLeft(world, 1);
+		Agent bottomRight(world, 1);
+		topLeft.position = { 10.0f, 10.0f };
+		bottomRight.position = { 200.0f, 200.0f }; // the end of the last cell
+		world.Update();
+
+		EXPECT_EQ(world.GetNeighborhood({ { 20.0f, 20.0f }, 50.0f }, 1), AgentList{ &topLeft });
+		EXPECT_EQ(world.GetNeighborhood({ { 190.0f, 190.0f }, 50.0f }, 1), AgentList{ &bottomRight });
+	}
+
+	TEST(AIWorldTest, WrapAroundKeepsTheFraction)
+	{
+		AIWorld world;
+		world.Initialize({ { 200.0f, 100.0f }, 100.0f });
+
+		Vector2 position{ 10.25f, 99.75f };
+		world.WrapAround(position);
+		EXPECT_FLOAT_EQ(position.x, 10.25f);
+		EXPECT_FLOAT_EQ(position.y, 99.75f);
+
+		position = { -0.5f, 100.5f };
+		world.WrapAround(position);
+		EXPECT_FLOAT_EQ(position.x, 199.5f);
+		EXPECT_FLOAT_EQ(position.y, 0.5f);
+
+		position = { 200.0f, -1e-9f };
+		world.WrapAround(position);
+		EXPECT_EQ(position.x, 0.0f);
+		EXPECT_LT(position.y, 100.0f);
+	}
 }

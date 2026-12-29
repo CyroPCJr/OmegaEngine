@@ -31,8 +31,6 @@ namespace Omega
 	private:
 		void InitializeParticles();
 
-		constexpr int GetIndex(int x, int y, int column) noexcept { return (y * column) + x; }
-
 		Settings mSettings;
 
 		Omega::Graphics::MeshPX mMeshPlane;
@@ -46,7 +44,6 @@ namespace Omega
 		Omega::Graphics::RasterizerState mRasterizer;
 
 		Omega::Physics::PhysicsWorld mPhysicsWorld;
-		//std::vector<std::unique_ptr<Omega::Physics::Particle>> mParticles;
 
 		bool mShowCloth = false;
 		bool mShowTexture = false;
