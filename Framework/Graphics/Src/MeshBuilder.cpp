@@ -69,16 +69,16 @@ MeshPX MeshBuilder::CreateCubePX()
 	mesh.indices.push_back(16);
 	mesh.indices.push_back(17);
 	mesh.indices.push_back(18);
-	mesh.indices.push_back(17);
-	mesh.indices.push_back(18);
 	mesh.indices.push_back(16);
+	mesh.indices.push_back(18);
+	mesh.indices.push_back(19);
 	// Botton
-	mesh.indices.push_back(21);
-	mesh.indices.push_back(20);
-	mesh.indices.push_back(22);
 	mesh.indices.push_back(20);
 	mesh.indices.push_back(22);
 	mesh.indices.push_back(21);
+	mesh.indices.push_back(20);
+	mesh.indices.push_back(23);
+	mesh.indices.push_back(22);
 
 	return mesh;
 }
