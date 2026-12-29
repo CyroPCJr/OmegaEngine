@@ -3,6 +3,19 @@
 
 using namespace Omega::Core;
 
+namespace
+{
+	// Exposes the reserved memory range
+	class BlockAllocatorProbe final : public BlockAllocator
+	{
+	public:
+		using BlockAllocator::BlockAllocator;
+
+		const uint8_t* Begin() const { return static_cast<const uint8_t*>(mData); }
+		const uint8_t* End() const { return Begin() + mBlockSize * mCapacity; }
+	};
+}
+
 namespace CoreTest
 {
 
@@ -73,4 +86,34 @@ namespace CoreTest
 		}
 	}
 
+	TEST(BlockAllocatorTest, BlocksStayInsideReservedMemory)
+	{
+		constexpr size_t blockSize = 16;
+		constexpr size_t capacity = 4;
+		BlockAllocatorProbe blockAllocator(blockSize, capacity);
+
+		for (size_t i = 0; i < capacity; ++i)
+		{
+			const auto* block = static_cast<const uint8_t*>(blockAllocator.Allocate());
+			ASSERT_GE(block, blockAllocator.Begin());
+			ASSERT_LE(block + blockSize, blockAllocator.End());
+		}
+	}
+
+	TEST(BlockAllocatorTest, FreeReturnsTheSameBlock)
+	{
+		BlockAllocator blockAllocator(16, 3);
+		void* first = blockAllocator.Allocate();
+		void* second = blockAllocator.Allocate();
+		void* third = blockAllocator.Allocate();
+
+		blockAllocator.Free(second);
+		ASSERT_EQ(blockAllocator.Allocate(), second);
+
+		blockAllocator.Free(first);
+		blockAllocator.Free(third);
+		ASSERT_EQ(blockAllocator.Allocate(), third);
+		ASSERT_EQ(blockAllocator.Allocate(), first);
+		ASSERT_EQ(blockAllocator.Allocate(), nullptr);
+	}
 }
