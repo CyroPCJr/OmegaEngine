@@ -51,7 +51,7 @@ On Windows, run `build\Debug\generators\conanbuild.bat` in the same Command Prom
 
 ### Convert a model
 
-`ModelImporter` converts `.fbx`, `.obj` and `.dae` files to the format of the engine:
+`ModelImporter` converts formats such as `.fbx`, `.obj`, `.dae` and `.gltf` to the format of the engine:
 
 ```sh
 bin/Debug/ModelImporter Assets/Models/Capoeira/Capoeira.fbx Capoeira.model
