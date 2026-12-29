@@ -338,13 +338,8 @@ namespace Omega::Graphics
 					}
 					else
 					{
-						if (y < rings)
-						{
-							const int current = y * sectorCount + x;
-							const int above = current + sectorCount;
-							AddFace(list[above + 1], list[above], list[current], color);
-							AddFace(list[current], list[current + 1], list[above + 1], color);
-						}
+						AddFace(list[(y + 1) * rings + x + 1], list[(y + 1) * rings + x], list[y * rings + x], color);
+						AddFace(list[y * rings + x], list[y * rings + x + 1], list[(y + 1) * rings + x + 1], color);
 						if (y == 0)
 						{
 							Math::Vector3 centerVec =

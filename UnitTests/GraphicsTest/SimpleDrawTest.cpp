@@ -56,9 +56,9 @@ namespace GraphicsTest
 
 	TEST_F(SimpleDrawTest, FilledCylinderIsClosed)
 	{
-		for (const Vector3& direction : { Vector3::XAxis, Vector3::YAxis, Vector3{ 1.0f, 2.0f, 3.0f } })
+		for (const Vector3& direction : { Vector3::XAxis, Vector3::YAxis, -Vector3::YAxis, Vector3{ 1.0f, 2.0f, 3.0f } })
 		{
-			SCOPED_TRACE(direction.x);
+			SCOPED_TRACE(testing::Message() << direction.x << ", " << direction.y);
 			SimpleDraw::ClearBuffers();
 			SimpleDraw::AddCylinder({ 1.0f, 2.0f, 3.0f }, direction, 2.0f, 1.0f, Colors::Red, true);
 			ExpectClosedSolid(BASE_AREA * 2.0f, 0.01f);
@@ -70,9 +70,9 @@ namespace GraphicsTest
 		SimpleDraw::AddCone(2.0f, 1.0f, Colors::Red, true);
 		ExpectClosedSolid(BASE_AREA * 2.0f / 3.0f, 0.01f);
 
-		for (const Vector3& direction : { Vector3::XAxis, Vector3::YAxis, Vector3{ 1.0f, 2.0f, 3.0f } })
+		for (const Vector3& direction : { Vector3::XAxis, Vector3::YAxis, -Vector3::YAxis, Vector3{ 1.0f, 2.0f, 3.0f } })
 		{
-			SCOPED_TRACE(direction.x);
+			SCOPED_TRACE(testing::Message() << direction.x << ", " << direction.y);
 			SimpleDraw::ClearBuffers();
 			SimpleDraw::AddCone({ 1.0f, 2.0f, 3.0f }, direction, 2.0f, 1.0f, Colors::Red, true);
 			ExpectClosedSolid(BASE_AREA * 2.0f / 3.0f, 0.01f);
