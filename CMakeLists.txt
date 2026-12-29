@@ -14,8 +14,10 @@ include(CTest)
 include(cmake/OmegaOptions.cmake)
 
 find_package(RapidJSON CONFIG REQUIRED)
+find_package(assimp CONFIG REQUIRED)
 
 add_subdirectory(Framework)
+add_subdirectory(Tools)
 
 if(BUILD_TESTING)
 	find_package(GTest CONFIG REQUIRED)

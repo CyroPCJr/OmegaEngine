@@ -24,5 +24,6 @@
 
 // Util headers
 #include "DebugUtil.h"
+#include "FileUtil.h"
 #include "TimeUtil.h"
 #include "FpsHelper.h"

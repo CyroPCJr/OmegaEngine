@@ -50,8 +50,8 @@ void AIWorld::Initialize(const Settings& settings)
 {
 	mSettings = settings;
 	OMEGAASSERT(settings.partitionGridSize > 0.0f, "[AIWorld] Partition grid size must be greater than zero.");
-	const int columns = static_cast<int>(std::ceilf(settings.worldSize.x / settings.partitionGridSize));
-	const int row = static_cast<int>(std::ceilf(settings.worldSize.y / settings.partitionGridSize));
+	const int columns = static_cast<int>(std::ceil(settings.worldSize.x / settings.partitionGridSize));
+	const int row = static_cast<int>(std::ceil(settings.worldSize.y / settings.partitionGridSize));
 	mPartitionGrid.Resize(columns, row);
 }
 

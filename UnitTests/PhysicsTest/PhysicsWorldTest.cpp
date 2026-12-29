@@ -1,0 +1,98 @@
+#include <Physics/Inc/Physics.h>
+#include <Physics/Inc/Particle.h>
+#include <gtest/gtest.h>
+
+using namespace Omega;
+using namespace Omega::Physics;
+
+namespace PhysicsTest
+{
+	// A power of two, so the sums of time steps are exact.
+	constexpr float kTimeStep = 1.0f / 64.0f;
+
+	class PhysicsWorldTest : public ::testing::Test
+	{
+	protected:
+		void SetUp() override
+		{
+			PhysicsWorld::Settings settings;
+			settings.timeStep = kTimeStep;
+			mWorld.Initilize(settings);
+		}
+
+		void Step(int count)
+		{
+			for (int i = 0; i < count; ++i)
+			{
+				mWorld.Update(kTimeStep);
+			}
+		}
+
+		std::shared_ptr<Particle> AddParticle(const Math::Vector3& position)
+		{
+			auto particle = mWorld.GetParticleManager().GetPoolParticle().AcquireObject().lock();
+			particle->SetPosition(position);
+			return particle;
+		}
+
+		PhysicsWorld mWorld;
+	};
+
+	TEST_F(PhysicsWorldTest, TestGravity)
+	{
+		const auto particle = AddParticle({ 1.0f, 10.0f, 2.0f });
+		Step(64);
+
+		// Verlet integration from rest: y = y0 + g * dt^2 * n * (n + 1) / 2
+		const float expected = 10.0f - 9.8f * kTimeStep * kTimeStep * (64.0f * 65.0f / 2.0f);
+		EXPECT_NEAR(particle->position.y, expected, 0.001f);
+		EXPECT_FLOAT_EQ(particle->position.x, 1.0f);
+		EXPECT_FLOAT_EQ(particle->position.z, 2.0f);
+	}
+
+	TEST_F(PhysicsWorldTest, TestStaticPlaneStopsParticle)
+	{
+		mWorld.AddStaticPlane({ Math::Vector3::YAxis, 0.0f });
+		const auto particle = AddParticle({ 0.0f, 1.0f, 0.0f });
+		particle->bounce = 0.3f;
+
+		for (int i = 0; i < 64; ++i)
+		{
+			Step(1);
+			ASSERT_GT(particle->position.y, -0.001f) << "step " << i;
+		}
+	}
+
+	TEST_F(PhysicsWorldTest, TestFixedConstraint)
+	{
+		const auto particle = AddParticle({ 0.0f, 3.0f, 0.0f });
+		mWorld.GetParticleManager().GetConstraints().push_back(std::make_unique<Fixed>(particle.get()));
+		Step(10);
+		EXPECT_FLOAT_EQ(particle->position.y, 3.0f);
+	}
+
+	TEST_F(PhysicsWorldTest, TestSpringConstraint)
+	{
+		const auto particleA = AddParticle({ 0.0f, 0.0f, 0.0f });
+		const auto particleB = AddParticle({ 4.0f, 0.0f, 0.0f });
+
+		Spring(particleA.get(), particleB.get(), 2.0f).Apply();
+		EXPECT_FLOAT_EQ(particleA->position.x, 1.0f);
+		EXPECT_FLOAT_EQ(particleB->position.x, 3.0f);
+	}
+
+	TEST_F(PhysicsWorldTest, TestDebugDraw)
+	{
+		mWorld.GetParticleManager().ShotStickParticles();
+		mWorld.AddStaticOBB(Math::OBB{});
+
+		Graphics::SimpleDraw::InitializeBuffers();
+		mWorld.DebugDraw();
+		EXPECT_FALSE(Graphics::SimpleDraw::GetLineVertices().empty());
+		EXPECT_TRUE(Graphics::SimpleDraw::GetScreenLineVertices().empty());
+
+		Graphics::SimpleDraw::ClearBuffers();
+		EXPECT_TRUE(Graphics::SimpleDraw::GetLineVertices().empty());
+		Graphics::SimpleDraw::TerminateBuffers();
+	}
+}

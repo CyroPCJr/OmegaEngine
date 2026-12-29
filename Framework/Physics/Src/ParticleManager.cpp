@@ -10,7 +10,7 @@ ParticleManager::ParticleManager() noexcept(false)
 	mVecConstraints.reserve(20u);
 }
 
-ParticleManager::~ParticleManager() noexcept(false)
+ParticleManager::~ParticleManager()
 {
 	Clear();
 }

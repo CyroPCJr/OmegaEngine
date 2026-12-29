@@ -165,7 +165,7 @@ float AStar::EstimateCoord(const Coord& begin, const Coord& dest, const Heuristi
 	break;
 	case HeuristicType::Chebyshev:
 	{
-		distance = std::fmaxf(x, y);
+		distance = std::fmax(x, y);
 	}
 	break;
 	default:

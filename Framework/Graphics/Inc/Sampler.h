@@ -1,5 +1,7 @@
 #pragma once
 
+#include "D3DCommon.h"
+
 namespace Omega::Graphics {
 
 	class Sampler

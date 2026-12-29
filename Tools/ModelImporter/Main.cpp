@@ -1,7 +1,12 @@
 //Referece:
 //https://github.com/assimp/assimp
 
-#include <Graphics/Inc/Graphics.h>
+#include <Core/Inc/Core.h>
+#include <Graphics/Inc/AnimationBuilder.h>
+#include <Graphics/Inc/AnimationIO.h>
+#include <Graphics/Inc/MeshIO.h>
+#include <Graphics/Inc/ModelData.h>
+#include <Graphics/Inc/SkeletonIO.h>
 #include <Math/Inc/EngineMath.h>
 
 #include <assimp/Importer.hpp>  // C++ importer interface
@@ -13,6 +18,18 @@ using namespace Omega::Graphics;
 using namespace Omega::Math;
 
 using BoneIndexLookup = std::map<std::string_view, int>; // Used to lookup bone by name
+
+// Opens a file to write, or ends the program with an error message.
+FILE* OpenOutputFile(const std::filesystem::path& path, const char* mode)
+{
+	FILE* file = Omega::Core::FileOpen(path, mode);
+	if (file == nullptr)
+	{
+		std::cerr << "Error: could not open " << path.string() << " to write\n";
+		std::exit(1);
+	}
+	return file;
+}
 
 struct Arguments
 {
@@ -55,7 +72,7 @@ void PrintUsage() noexcept
 {
 	std::cout << "== ModelImporter Help ==\n\n"
 		"Usage:\n"
-		"	ModelImporter.exe [Options] <InputFile> <OutputFile>\n\n"
+		"	ModelImporter [Options] <InputFile> <OutputFile>\n\n"
 		"Options:\n"
 		"	-s	Scale applied to the model.\n";
 }
@@ -81,25 +98,24 @@ inline Matrix4 Convert(const aiMatrix4x4& m) noexcept
 	return Transpose(mat);
 }
 
-void ExportEmbeddedTexture(const aiTexture& texture, const Arguments& args, std::string_view filePath) noexcept
+void ExportEmbeddedTexture(const aiTexture& texture, const Arguments& args, const std::filesystem::path& fileName)
 {
 	std::cout << "Extracting embedded texture...\n";
 
-	std::string fullFileName = args.outputFileName;
-	fullFileName = fullFileName.substr(0, fullFileName.rfind('/') + 1);
-	fullFileName += filePath;
-
-	FILE* file = nullptr;
-	fopen_s(&file, fullFileName.c_str(), "wb");
-	OMEGAASSERT(file != NULL, "Error to open file! %s", __FUNCTION__);
+	const std::filesystem::path outputPath = std::filesystem::path(args.outputFileName).parent_path() / fileName;
+	FILE* file = OpenOutputFile(outputPath, "wb");
 
 	size_t written = fwrite(texture.pcData, 1, texture.mWidth, file);
-	OMEGAASSERT(written == texture.mWidth, "Error: Failed to extract embedded texture!");
 	fclose(file);
+	if (written != texture.mWidth)
+	{
+		std::cerr << "Error: could not write " << outputPath.string() << '\n';
+		std::exit(1);
+	}
 }
 
 std::string FindTexture(const aiScene& scene, const aiMaterial& inputMaterial,
-	aiTextureType textureType, const Arguments& args, std::string_view suffix) noexcept
+	aiTextureType textureType, const Arguments& args, std::string_view suffix)
 {
 	std::filesystem::path textureName;
 
@@ -114,10 +130,9 @@ std::string FindTexture(const aiScene& scene, const aiMaterial& inputMaterial,
 			if (auto embeddedTexture = scene.GetEmbeddedTexture(texturePath.C_Str()); embeddedTexture)
 			{
 				std::filesystem::path embeddedFilePath = texturePath.C_Str();
-				std::string fileName = args.inputFileName;
-				fileName.erase(fileName.length() - 4); // remove ".fbx" extension
+				std::string fileName = std::filesystem::path(args.inputFileName).stem().string();
 				fileName += suffix;
-				fileName += embeddedFilePath.extension().u8string();
+				fileName += embeddedFilePath.extension().string();
 
 				ExportEmbeddedTexture(*embeddedTexture, args, fileName);
 
@@ -127,13 +142,13 @@ std::string FindTexture(const aiScene& scene, const aiMaterial& inputMaterial,
 			else
 			{
 				std::filesystem::path filePath = texturePath.C_Str();
-				std::string fileName = filePath.filename().u8string();
+				std::string fileName = filePath.filename().string();
 				std::cout << "Adding texture " << fileName.c_str() << '\n';
 				textureName = fileName;
 			}
 		}
 	}
-	return textureName.filename().u8string().c_str();
+	return textureName.filename().string();
 }
 
 // Check if inputBone exists in skeleton, if so just return the index.
@@ -204,44 +219,35 @@ Bone* BuildSkeleton(const aiNode& sceneNode, Bone* parent, Skeleton& skeleton, B
 	return bone;
 }
 
-void SaveModel(const Arguments& args, Model& model) noexcept
+void SaveModel(const Arguments& args, const ModelData& model)
 {
 	// Reference
 	//https://www.programiz.com/c-programming/c-file-input-output
 	std::cout << "Saving model: " << args.outputFileName << " ... \n";
 
-	FILE* file = nullptr;
-	fopen_s(&file, args.outputFileName, "w");
-	OMEGAASSERT(file != NULL, "Error to open file! %s", __FUNCTION__);
+	FILE* file = OpenOutputFile(args.outputFileName, "w");
 
 	const uint32_t meshCount = static_cast<uint32_t>(model.meshData.size());
-	fprintf_s(file, "MeshCount: %d\n", meshCount);
+	fprintf(file, "MeshCount: %d\n", meshCount);
 
 	for (uint32_t i = 0; i < meshCount; ++i)
 	{
-		fprintf_s(file, "MaterialIndex: %d\n", model.meshData[i].materialIndex);
+		fprintf(file, "MaterialIndex: %d\n", model.meshData[i].materialIndex);
 		MeshIO::Write(file, model.meshData[i].mesh);
 	}
 	fclose(file);
 
-	FILE* fileMaterial = nullptr;
 	std::filesystem::path fileName = args.outputFileName;
 	fileName.replace_extension("materialData");
-	std::cout << "Saving material data: " << fileName.u8string().c_str() << " ... \n";
-	fopen_s(&fileMaterial, fileName.u8string().c_str(), "w");
-	if (fileMaterial == NULL)
-	{
-		std::cout << __FUNCTION__ " Error to open file!\n";
-		exit(1);
-	}
-	//fopen_s(&fileMaterial, args.outputFileName, "w");
+	std::cout << "Saving material data: " << fileName.string() << " ... \n";
+	FILE* fileMaterial = OpenOutputFile(fileName, "w");
 
 	const uint32_t materialCount = static_cast<uint32_t>(model.materialData.size());
-	fprintf_s(fileMaterial, "MaterialCount: %d\n", materialCount);
+	fprintf(fileMaterial, "MaterialCount: %d\n", materialCount);
 
 	for (uint32_t i = 0; i < materialCount; ++i)
 	{
-		fprintf_s(fileMaterial, "DiffuseMapName %s\n",
+		fprintf(fileMaterial, "DiffuseMapName %s\n",
 			model.materialData[i].diffuseMapName.empty() ?
 			"<none>" : model.materialData[i].diffuseMapName.c_str());
 		MeshIO::Write(fileMaterial, model.materialData[i].material);
@@ -249,41 +255,37 @@ void SaveModel(const Arguments& args, Model& model) noexcept
 	fclose(fileMaterial);
 }
 
-void SaveSkeleton(const Arguments& args, const Skeleton& skeleton) noexcept
+void SaveSkeleton(const Arguments& args, const Skeleton& skeleton)
 {
 	std::filesystem::path path = args.outputFileName;
 	path.replace_extension("skeleton");
 
-	std::cout << "Saving skeleton: " << path.u8string().c_str() << " ...\n";
+	std::cout << "Saving skeleton: " << path.string() << " ...\n";
 
-	FILE* file = nullptr;
-	fopen_s(&file, path.u8string().c_str(), "w");
-	OMEGAASSERT(file != NULL, "Error to open file! %s", __FUNCTION__);
+	FILE* file = OpenOutputFile(path, "w");
 
 	SkeletonIO::Write(file, skeleton);
 
 	fclose(file);
 }
 
-void SaveAnimationSet(const Arguments& args, const AnimationSet& animationSet) noexcept
+void SaveAnimationSet(const Arguments& args, const AnimationSet& animationSet)
 {
 	std::filesystem::path path = args.outputFileName;
 	path.replace_extension("animset");
 
-	std::cout << "Saving animations: " << path.u8string().c_str() << " ... \n";
+	std::cout << "Saving animations: " << path.string() << " ... \n";
 
-	FILE* file = nullptr;
-	fopen_s(&file, path.u8string().c_str(), "w");
-	OMEGAASSERT(file != NULL, "Error to open file! %s", __FUNCTION__);
+	FILE* file = OpenOutputFile(path, "w");
 	const uint32_t clipCount = static_cast<uint32_t>(animationSet.clips.size());
-	fprintf_s(file, "ClipCount: %d\n", clipCount);
+	fprintf(file, "ClipCount: %d\n", clipCount);
 
 	for (const auto& animation : animationSet.clips)
 	{
-		fprintf_s(file, "Name: %s\n", animation->name.c_str());
-		fprintf_s(file, "Duration: %f\n", animation->duration);
-		fprintf_s(file, "TickPerSecond: %f\n", animation->tickPerSecond);
-		fprintf_s(file, "BoneAnimationCount: %d\n", static_cast<uint32_t>(animation->boneAnimations.size()));
+		fprintf(file, "Name: %s\n", animation->name.c_str());
+		fprintf(file, "Duration: %f\n", animation->duration);
+		fprintf(file, "TickPerSecond: %f\n", animation->tickPerSecond);
+		fprintf(file, "BoneAnimationCount: %d\n", static_cast<uint32_t>(animation->boneAnimations.size()));
 		AnimationIO::Write(file, *animation);
 	}
 
@@ -328,7 +330,7 @@ int main(int argc, char* argv[])
 	//            +- Node ...
 	//        +- Node
 
-	Model model;
+	ModelData model;
 	BoneIndexLookup boneIndexLookup;
 
 	if (scene->HasMeshes())
@@ -364,7 +366,7 @@ int main(int argc, char* argv[])
 				auto& vertex = vertices.emplace_back(BoneVertex{});
 				vertex.position = Convert(positions[i]) * args.scale;
 				vertex.normal = Convert(normals[i]);
-				vertex.tangent = Convert(tangents[i]);
+				vertex.tangent = tangents ? Convert(tangents[i]) : Vector3::Zero;
 				vertex.texcoord = texCoords ? Vector2(texCoords[i].x, texCoords[i].y) : 0.0f;
 			}
 
@@ -377,6 +379,10 @@ int main(int argc, char* argv[])
 			for (uint32_t i = 0; i < numFaces; ++i)
 			{
 				auto& facess = faces[i];
+				if (facess.mNumIndices != 3)
+				{
+					continue; // points and lines
+				}
 				indices.push_back(facess.mIndices[0]);
 				indices.push_back(facess.mIndices[1]);
 				indices.push_back(facess.mIndices[2]);
@@ -436,7 +442,7 @@ int main(int argc, char* argv[])
 			inputMaterial->Get(AI_MATKEY_COLOR_DIFFUSE, diffuseColor);
 			aiColor3D specularColor(0.0f, 0.0f, 0.0f);
 			inputMaterial->Get(AI_MATKEY_COLOR_SPECULAR, specularColor);
-			ai_real specularPower;
+			ai_real specularPower = 0.0f;
 			inputMaterial->Get(AI_MATKEY_SHININESS, specularPower);
 
 			auto& material = model.materialData[i];
