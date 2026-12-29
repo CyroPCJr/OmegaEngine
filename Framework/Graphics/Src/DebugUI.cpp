@@ -1,79 +1,24 @@
 #include "Precompiled.h"
 #include "DebugUI.h"
 
-#include "D3DUtil.h"
-#include <ImGui/Inc/imgui.h>
-#include <ImGui/Inc/imgui_impl_dx11.h>
-#include <ImGui/Inc/imgui_impl_win32.h>
+#include <SDL3/SDL.h>
+#include <imgui.h>
+#include <imgui_impl_sdl3.h>
+#include <imgui_impl_sdlgpu3.h>
 
-extern IMGUI_IMPL_API LRESULT  ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-
-using namespace Omega::Core;
+using namespace Omega;
 using namespace Omega::Graphics;
 
 namespace
 {
-	WindowMessageHandler sWindowMessageHandler;
-
-	bool IsMouseInput(UINT message)
-	{
-		switch (message)
-		{
-			case WM_LBUTTONDOWN:
-			case WM_LBUTTONUP:
-			case WM_LBUTTONDBLCLK:
-			case WM_RBUTTONDOWN:
-			case WM_RBUTTONUP:
-			case WM_RBUTTONDBLCLK:
-			case WM_MBUTTONDOWN:
-			case WM_MBUTTONUP:
-			case WM_MBUTTONDBLCLK:
-			case WM_MOUSEWHEEL:
-			case WM_MOUSEHWHEEL:
-				return true;
-		}
-		return false;
-	}
-
-	bool IsKeyboardInput(UINT message)
-	{
-		switch (message)
-		{
-			case WM_KEYDOWN:
-			case WM_KEYUP:
-			case WM_SYSKEYDOWN:
-			case WM_SYSKEYUP:
-			case WM_CHAR:
-				return true;
-		}
-		return false;
-	}
+	Core::Window* sWindow = nullptr;
+	Core::EventHandlerId sEventHandlerId = 0;
 }
 
-LRESULT CALLBACK DebugUIMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+bool DebugUI::StaticInitialize(Core::Window& window, SDL_GPUDevice* device, SDL_GPUTextureFormat colorFormat, bool docking, bool multiViewport)
 {
-	ImGuiIO& io = ImGui::GetIO();
+	OMEGAASSERT(sWindow == nullptr, "[DebugUI] System already initialized!");
 
-	if (io.WantCaptureMouse && IsMouseInput(message))
-	{
-		return ImGui_ImplWin32_WndProcHandler(window, message, wParam, lParam);
-	}
-
-	if (io.WantCaptureKeyboard && IsKeyboardInput(message))
-	{
-		return ImGui_ImplWin32_WndProcHandler(window, message, wParam, lParam);
-	}
-
-	LRESULT result = ImGui_ImplWin32_WndProcHandler(window, message, wParam, lParam);
-	if (result != 0)
-	{
-		return result;
-	}
-	return sWindowMessageHandler.ForwardMessage(window, message, wParam, lParam);
-}
-
-void DebugUI::StaticInitialize(HWND window, bool docking, bool multiViewport)
-{
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
 
@@ -88,18 +33,39 @@ void DebugUI::StaticInitialize(HWND window, bool docking, bool multiViewport)
 	{
 		io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
 	}
-	ImGui_ImplWin32_Init(window);
-	ImGui_ImplDX11_Init(GetDevice(), GetContext());
 
-	sWindowMessageHandler.Hook(window, DebugUIMessageHandler);
+	if (!ImGui_ImplSDL3_InitForSDLGPU(window.GetWindow()))
+	{
+		ImGui::DestroyContext();
+		return false;
+	}
+
+	ImGui_ImplSDLGPU3_InitInfo info;
+	info.Device = device;
+	info.ColorTargetFormat = colorFormat;
+	if (!ImGui_ImplSDLGPU3_Init(&info))
+	{
+		ImGui_ImplSDL3_Shutdown();
+		ImGui::DestroyContext();
+		return false;
+	}
+
+	sWindow = &window;
+	sEventHandlerId = window.GetEvents().Add([](const SDL_Event& event) { ImGui_ImplSDL3_ProcessEvent(&event); });
+	return true;
 }
 
 void DebugUI::StaticTerminate()
 {
-	// Restore original window's procedure
-	sWindowMessageHandler.Unhook();
-	ImGui_ImplDX11_Shutdown();
-	ImGui_ImplWin32_Shutdown();
+	if (sWindow == nullptr)
+	{
+		return;
+	}
+
+	sWindow->GetEvents().Remove(sEventHandlerId);
+	sWindow = nullptr;
+	ImGui_ImplSDLGPU3_Shutdown();
+	ImGui_ImplSDL3_Shutdown();
 	ImGui::DestroyContext();
 }
 
@@ -129,19 +95,47 @@ void DebugUI::SetTheme(DebugUI::Theme theme)
 
 void DebugUI::BeginRender()
 {
-	ImGui_ImplDX11_NewFrame();
-	ImGui_ImplWin32_NewFrame();
+	ImGui_ImplSDLGPU3_NewFrame();
+	ImGui_ImplSDL3_NewFrame();
 	ImGui::NewFrame();
 }
 
-void DebugUI::EndRender()
+void DebugUI::EndRender(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target)
 {
 	ImGui::Render();
-	ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
-	ImGuiIO& io = ImGui::GetIO();
-	if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
+	ImDrawData* drawData = ImGui::GetDrawData();
+	ImGui_ImplSDLGPU3_PrepareDrawData(drawData, commands);
+
+	SDL_GPUColorTargetInfo color{};
+	color.texture = target;
+	color.load_op = SDL_GPU_LOADOP_LOAD;
+	color.store_op = SDL_GPU_STOREOP_STORE;
+	if (SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &color, 1, nullptr))
+	{
+		ImGui_ImplSDLGPU3_RenderDrawData(drawData, commands, pass);
+		SDL_EndGPURenderPass(pass);
+	}
+
+	if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
 	{
 		ImGui::UpdatePlatformWindows();
 		ImGui::RenderPlatformWindowsDefault();
 	}
+}
+
+void DebugUI::ShowFps(int fps)
+{
+	constexpr float margin = 10.0f;
+	const ImGuiViewport* viewport = ImGui::GetMainViewport();
+	ImGui::SetNextWindowPos({ viewport->WorkPos.x + margin, viewport->WorkPos.y + margin });
+	ImGui::SetNextWindowViewport(viewport->ID);
+	ImGui::SetNextWindowBgAlpha(0.5f);
+
+	constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoMove
+		| ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoDocking;
+	if (ImGui::Begin("FPS", nullptr, flags))
+	{
+		ImGui::Text("FPS: %d", fps);
+	}
+	ImGui::End();
 }

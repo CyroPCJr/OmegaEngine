@@ -1,5 +1,6 @@
 #include "GpuScene.h"
 
+#include <Graphics/Inc/DebugUI.h>
 #include <Input/Inc/Input.h>
 
 using namespace Omega;
@@ -9,13 +10,21 @@ namespace
 	void Run(Core::Window& window, SDL_GPUDevice* device)
 	{
 		GpuScene scene;
-		if (!scene.Initialize(device, SDL_GetGPUSwapchainTextureFormat(device, window.GetWindow())))
+		const SDL_GPUTextureFormat colorFormat = SDL_GetGPUSwapchainTextureFormat(device, window.GetWindow());
+		if (!scene.Initialize(device, colorFormat))
 		{
+			return;
+		}
+		if (!Graphics::DebugUI::StaticInitialize(window, device, colorFormat))
+		{
+			SDL_Log("Failed to initialize DebugUI: %s", SDL_GetError());
+			scene.Terminate();
 			return;
 		}
 
 		Input::InputSystem input;
 		input.Initialize(window);
+		Core::FpsHelper fpsCounter;
 
 		while (window.IsActive() && !input.IsKeyPressed(Input::KeyCode::ESCAPE))
 		{
@@ -37,7 +46,14 @@ namespace
 			if (drawn && target != nullptr)
 			{
 				const float seconds = static_cast<float>(SDL_GetTicks()) / 1000.0f;
+				fpsCounter.BeginFrame();
 				drawn = scene.Render(commands, target, width, height, seconds);
+
+				Graphics::DebugUI::BeginRender();
+				Graphics::DebugUI::ShowFps(Core::FpsHelper::GetCurrentFps());
+				Graphics::DebugUI::EndRender(commands, target);
+				fpsCounter.EndFrame();
+				fpsCounter.Update();
 			}
 			if (!SDL_SubmitGPUCommandBuffer(commands) || !drawn)
 			{
@@ -47,6 +63,7 @@ namespace
 		}
 
 		input.Terminate();
+		Graphics::DebugUI::StaticTerminate();
 		scene.Terminate();
 	}
 }
