@@ -142,13 +142,13 @@ namespace Omega::Math
 			return *this;
 		}
 
-		constexpr Matrix4 operator*(const float p)
+		constexpr Matrix4 operator*(const float p) const noexcept
 		{
-			_11 *= p; _12 *= p; _13 *= p; _14 *= p;
-			_21 *= p; _22 *= p; _23 *= p; _24 *= p;
-			_31 *= p; _32 *= p; _33 *= p; _34 *= p;
-			_41 *= p; _42 *= p; _43 *= p; _44 *= p;
-			return *this;
+			return {
+				_11 * p, _12 * p, _13 * p, _14 * p,
+				_21 * p, _22 * p, _23 * p, _24 * p,
+				_31 * p, _32 * p, _33 * p, _34 * p,
+				_41 * p, _42 * p, _43 * p, _44 * p };
 		}
 
 		constexpr Matrix4 operator+(const Matrix4& m) noexcept
