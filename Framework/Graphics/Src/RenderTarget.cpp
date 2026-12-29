@@ -10,13 +10,14 @@ namespace
 {
 	SDL_GPUTextureFormat GetTextureFormat(RenderTarget::Format format)
 	{
+		// The shaders write and read floats. Integer textures do not allow that, so 32 bits also mean float.
 		switch (format)
 		{
 		case RenderTarget::Format::RGBA_U8: return SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
 		case RenderTarget::Format::RGBA_F16: return SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
-		case RenderTarget::Format::RGBA_U32: return SDL_GPU_TEXTUREFORMAT_R32G32B32A32_UINT;
+		case RenderTarget::Format::RGBA_U32: return SDL_GPU_TEXTUREFORMAT_R32G32B32A32_FLOAT;
 		case RenderTarget::Format::R_F16: return SDL_GPU_TEXTUREFORMAT_R16_FLOAT;
-		case RenderTarget::Format::R_S32: return SDL_GPU_TEXTUREFORMAT_R32_INT;
+		case RenderTarget::Format::R_S32: return SDL_GPU_TEXTUREFORMAT_R32_FLOAT;
 		}
 		OMEGAASSERT(false, "[RenderTarget] Unsupported format %d.", static_cast<int>(format));
 		return SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
