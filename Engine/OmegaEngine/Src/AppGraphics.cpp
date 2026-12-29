@@ -43,7 +43,6 @@ void AppGraphics::BeginRender(Core::FpsHelper& fpsCounter)
 
 void AppGraphics::BeginDebugUI()
 {
-	SimpleDraw::ClearBuffers(); // a state that never draws them must not fill the buffers
 	RendererManager::Get()->get().Render();
 	DebugUI::BeginRender();
 }
@@ -54,6 +53,8 @@ void AppGraphics::EndRender(Core::FpsHelper& fpsCounter, bool showFps)
 	{
 		DebugUI::ShowFps(Core::FpsHelper::GetCurrentFps());
 	}
+	// A state that never draws them must not fill the buffers. Not earlier, because lines from Update can be drawn in DebugUI.
+	SimpleDraw::ClearBuffers();
 	auto& graphicsSystem = GraphicsSystem::Get()->get();
 	DebugUI::EndRender(graphicsSystem.GetCommands(), graphicsSystem.GetBackBuffer());
 	graphicsSystem.EndRender(fpsCounter);

@@ -623,6 +623,15 @@ namespace GraphicsTest
 		const Pixel red{ 255, 0, 0, 255 };
 		EXPECT_TRUE(GetScenePixel(0.0f, 0.5f, 5.0f) == red || GetScenePixel(0.0f, 0.5f + 0.02f, 5.0f) == red || GetScenePixel(0.0f, 0.5f - 0.02f, 5.0f) == red);
 
+		// The last of two lines in the same place is the visible one
+		ASSERT_NO_FATAL_FAILURE(DrawFrame([this]
+		{
+			SimpleDraw::AddScreenLine(100.0f, 300.5f, 200.0f, 300.5f, Colors::Lime);
+			SimpleDraw::AddScreenLine(100.0f, 300.5f, 200.0f, 300.5f, Colors::Red);
+			SimpleDraw::Render(mCamera);
+		}));
+		EXPECT_EQ(std::count(mPixels.begin() + 300 * WIDTH, mPixels.begin() + 301 * WIDTH, Pixel{ 255, 0, 0, 255 }), 100);
+
 		// More than the buffer had, in one frame together with the 3D lines
 		ASSERT_NO_FATAL_FAILURE(DrawFrame([this]
 		{
