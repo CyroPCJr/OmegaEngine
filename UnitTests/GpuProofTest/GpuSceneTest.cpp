@@ -146,6 +146,23 @@ namespace GpuProofTest
 		SDL_DestroySurface(image);
 	}
 
+	TEST_F(GpuSceneTest, CubeHasNoHoles)
+	{
+		// These angles turn the top and the bottom of the cube to the camera
+		for (const float angle : { 3.1415927f, -3.1415927f })
+		{
+			ASSERT_NO_FATAL_FAILURE(Draw(angle));
+			const Pixel background = mPixels[ToPixelIndex(0.0f, 0.0f, 6.0f)];
+			for (float y = -0.95f; y < 1.0f; y += 0.1f)
+			{
+				for (float x = -0.95f; x < 1.0f; x += 0.1f)
+				{
+					ASSERT_NE(mPixels[ToPixelIndex(2.0f + x, y, 5.0f)], background) << "angle " << angle << " at " << x << ", " << y;
+				}
+			}
+		}
+	}
+
 	TEST_F(GpuSceneTest, CubeRotates)
 	{
 		ASSERT_NO_FATAL_FAILURE(Draw(0.0f));
