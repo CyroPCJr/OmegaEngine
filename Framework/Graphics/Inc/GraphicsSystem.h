@@ -55,7 +55,8 @@ namespace Omega::Graphics {
 		std::vector<uint32_t> ReadBackBuffer() const;
 
 		// For code that calls SDL. Outside of BeginRender and EndRender there is no command buffer.
-		static constexpr SDL_GPUTextureFormat BACK_BUFFER_FORMAT = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+		// The same format as the windows in Metal, Direct3D 12 and Vulkan, so the debug UI can also draw in its own windows.
+		static constexpr SDL_GPUTextureFormat BACK_BUFFER_FORMAT = SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM;
 		SDL_GPUDevice* GetDevice() const noexcept { return mDevice; }
 		SDL_GPUTexture* GetBackBuffer() const noexcept { return mBackBuffer; }
 		SDL_GPUCommandBuffer* GetCommands();
