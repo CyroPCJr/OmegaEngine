@@ -1,8 +1,6 @@
 #include "Precompiled.h"
 #include "AppGraphics.h"
 
-#pragma comment(lib, "FW1FontWrapper.lib")
-
 using namespace Omega;
 using namespace Omega::Graphics;
 
@@ -13,11 +11,18 @@ namespace
 
 bool AppGraphics::Initialize(Core::Window& window)
 {
-	const auto& handle = window.GetWindow();
-	GraphicsSystem::StaticInitialize(handle, false);
+	if (!GraphicsSystem::StaticInitialize(window, false))
+	{
+		return false;
+	}
+
 	auto& graphicsSystem = GraphicsSystem::Get()->get();
 	graphicsSystem.SetClearColor(Colors::Black); // default background color
-	DebugUI::StaticInitialize(handle, false, true);
+	if (!DebugUI::StaticInitialize(window, graphicsSystem.GetDevice(), GraphicsSystem::BACK_BUFFER_FORMAT, false, true))
+	{
+		GraphicsSystem::StaticTerminate();
+		return false;
+	}
 	SimpleDraw::StaticInitialize(MAX_VERTEX_SIZE);
 	RendererManager::StaticInitialize();
 	return true;
@@ -25,10 +30,10 @@ bool AppGraphics::Initialize(Core::Window& window)
 
 void AppGraphics::Terminate()
 {
+	RendererManager::StaticTerminate();
+	SimpleDraw::StaticTerminate();
 	DebugUI::StaticTerminate();
 	GraphicsSystem::StaticTerminate();
-	SimpleDraw::StaticTerminate();
-	RendererManager::StaticTerminate();
 }
 
 void AppGraphics::BeginRender(Core::FpsHelper& fpsCounter)
@@ -38,12 +43,18 @@ void AppGraphics::BeginRender(Core::FpsHelper& fpsCounter)
 
 void AppGraphics::BeginDebugUI()
 {
+	SimpleDraw::ClearBuffers(); // a state that never draws them must not fill the buffers
 	RendererManager::Get()->get().Render();
 	DebugUI::BeginRender();
 }
 
-void AppGraphics::EndRender(Core::FpsHelper& fpsCounter)
+void AppGraphics::EndRender(Core::FpsHelper& fpsCounter, bool showFps)
 {
-	DebugUI::EndRender();
-	GraphicsSystem::Get()->get().EndRender(fpsCounter);
+	if (showFps)
+	{
+		DebugUI::ShowFps(Core::FpsHelper::GetCurrentFps());
+	}
+	auto& graphicsSystem = GraphicsSystem::Get()->get();
+	DebugUI::EndRender(graphicsSystem.GetCommands(), graphicsSystem.GetBackBuffer());
+	graphicsSystem.EndRender(fpsCounter);
 }

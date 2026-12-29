@@ -9,6 +9,7 @@ namespace Omega
 		std::string appName{ "Omega" };
 		uint32_t windowWidth = 1280u;
 		uint32_t windowHeight = 720u;
+		bool showFps = false; // in the top left corner
 	};
 
 	class App final
@@ -44,4 +45,4 @@ namespace Omega
 		bool mRunning{ false };
 	};
 
-}
+}

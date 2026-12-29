@@ -103,6 +103,10 @@ void DebugUI::BeginRender()
 void DebugUI::EndRender(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target)
 {
 	ImGui::Render();
+	if (commands == nullptr)
+	{
+		return;
+	}
 	ImDrawData* drawData = ImGui::GetDrawData();
 	ImGui_ImplSDLGPU3_PrepareDrawData(drawData, commands);
 

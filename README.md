@@ -11,7 +11,7 @@
 6. [Acknowledgments](#acknowledgments)
 
 ## About
-Omega engine is a Custom Game Engine developed using C++23. Rendering uses DirectX 11 and is being ported to run on macOS, Linux and Windows. 
+Omega engine is a Custom Game Engine developed using C++23. It draws with SDL GPU and runs on macOS, Linux and Windows. 
 
 The purpose to build this project to understand better how engines works under the hood to develop games.
 
@@ -19,7 +19,7 @@ The purpose to build this project to understand better how engines works under t
 
 ## How to use it
 
-The engine is being ported from Visual Studio to CMake, Ninja and Conan. For now, the CMake build covers `Core`, `Math`, `Input`, `Physics`, `AI`, the application loop of `OmegaEngine`, the `ModelImporter` tool, the `01_HelloWindow` and `GpuProof` examples and the unit tests. From `Graphics`, it covers only the part that does not touch the GPU: meshes, animations, model files and the vertices of `SimpleDraw`. `DebugUI`, which uses Dear ImGui, already draws with SDL GPU. The rest of the drawing side of `Graphics`, the rest of `OmegaEngine` and the other examples have not been ported yet.
+The engine is being ported from Visual Studio to CMake, Ninja and Conan. For now, the CMake build covers `Core`, `Math`, `Input`, `Physics`, `AI`, `Graphics`, `OmegaEngine`, the `ModelImporter` tool, the examples of `VGP242` and `GpuProof` and the unit tests. All of it draws with SDL GPU, without Direct3D 11. The examples of `VGP330`, `VGP332` and `VGP334` have not been ported yet.
 
 `Omega.sln` stays in the repository for reference only. It no longer builds on this branch. The last version for Visual Studio is on commit `4709ea1`.
 
@@ -59,13 +59,13 @@ bin/Debug/01_HelloWindow
 
 It opens a black window. Close it or press Esc to quit.
 
-`bin/Debug/GpuProof` draws a triangle and a textured cube with [SDL GPU](https://wiki.libsdl.org/SDL3/CategoryGPU), the graphics API that will replace DirectX 11. It uses Metal on macOS, Vulkan on Linux, and Direct3D 12 or Vulkan on Windows. The FPS counter in the top left corner is `DebugUI::ShowFps`, which any program that uses `DebugUI` can call.
+`bin/Debug/GpuProof` draws a triangle, a textured cube, an animated model, a sprite and a text with [SDL GPU](https://wiki.libsdl.org/SDL3/CategoryGPU), the graphics API that replaced DirectX 11 in the engine. It uses Metal on macOS, Vulkan on Linux, and Direct3D 12 or Vulkan on Windows. The FPS counter in the top left corner is `DebugUI::ShowFps`, which any program that uses `DebugUI` can call.
 
-The ported examples are in `Examples`, and the others stay in the `VGP*` folders until they are ported. To build only the engine, configure with `-DOMEGA_BUILD_EXAMPLES=OFF`.
+Each ported example also runs for a few frames as a test, with the variable `OMEGA_EXIT_AFTER_FRAMES`. The ported examples are in `Examples`, and the others stay in the `VGP*` folders until they are ported. To build only the engine, configure with `-DOMEGA_BUILD_EXAMPLES=OFF`.
 
 ### Shaders
 
-The shaders are written in HLSL, in `Assets/Shaders`. The build converts them to SPIR-V, MSL and, on Windows, DXBC, and writes the results to `bin/<Config>/Shaders`. `omega_add_shaders`, in `cmake/OmegaShaders.cmake`, lists the ones that are already ported.
+The shaders are written in HLSL, in `Assets/Shaders`. The build converts them to SPIR-V, MSL and, on Windows, DXBC, and writes the results to `bin/<Config>/Shaders`. `omega_add_shaders`, in `cmake/OmegaShaders.cmake`, does this for the files listed in `Framework/Graphics/CMakeLists.txt`. SDL accepts at most 4 constant buffers of 4 KB in each stage. A larger one is declared as a `StructuredBuffer`, as in `Standard.fx`, and C++ still uses `ConstantBuffer`.
 
 ### Convert a model
 

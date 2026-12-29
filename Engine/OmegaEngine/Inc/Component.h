@@ -1,10 +1,5 @@
 #pragma once
 
-//#define SET_COMPONENT_ID(id)\
-//	static uint32_t StaticGetTypeId() {return id;}\
-//	uint32_t GetTypeId() const override {return id;}
-
-
 namespace Omega
 {
 	class GameObject;

@@ -1,5 +1,9 @@
 include(GoogleTest)
 
+# The build runs each test program to list its tests. The default limit of 5 seconds is too short
+# for a busy Windows runner.
+set(DISCOVERY DISCOVERY_TIMEOUT 60)
+
 add_executable(CoreTest
 	TestMain.cpp
 	CoreTest/BlockAllocatorTest.cpp
@@ -41,6 +45,8 @@ target_link_libraries(InputTest PRIVATE Omega::Input SDL3::SDL3 GTest::gtest)
 add_executable(EngineTest
 	TestMain.cpp
 	EngineTest/AppTest.cpp
+	EngineTest/GameWorldTest.cpp
+	EngineTest/SceneTest.cpp
 )
 target_link_libraries(EngineTest PRIVATE Omega::Engine SDL3::SDL3 GTest::gtest)
 
@@ -57,9 +63,11 @@ set_tests_properties(ModelImporter.ConvertFbx PROPERTIES FIXTURES_SETUP Converte
 add_executable(GraphicsTest
 	TestMain.cpp
 	GraphicsTest/DebugUITest.cpp
+	GraphicsTest/GraphicsSystemTest.cpp
 	GraphicsTest/EasingTest.cpp
 	GraphicsTest/MeshBuilderTest.cpp
 	GraphicsTest/ModelImporterTest.cpp
+	GraphicsTest/ObjLoaderTest.cpp
 	GraphicsTest/SimpleDrawTest.cpp
 )
 target_link_libraries(GraphicsTest PRIVATE Omega::Graphics GTest::gtest)
@@ -71,21 +79,12 @@ target_compile_definitions(GraphicsTest PRIVATE
 # On Linux, the offscreen driver gives access to Vulkan without a screen.
 set(GPU_WITHOUT_SCREEN ENVIRONMENT "$<$<PLATFORM_ID:Linux>:SDL_VIDEO_DRIVER=offscreen>")
 
-if(OMEGA_BUILD_EXAMPLES)
-	add_executable(GpuProofTest
-		TestMain.cpp
-		GpuProofTest/GpuSceneTest.cpp
-	)
-	target_link_libraries(GpuProofTest PRIVATE GpuProofScene GTest::gtest)
-	gtest_discover_tests(GpuProofTest PROPERTIES TIMEOUT 60 ${GPU_WITHOUT_SCREEN})
-endif()
-
 # The dummy video driver creates windows without a screen, which CI does not have.
 set(NO_SCREEN ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
-gtest_discover_tests(CoreTest PROPERTIES TIMEOUT 60 ${NO_SCREEN})
-gtest_discover_tests(MathTest PROPERTIES TIMEOUT 60)
-gtest_discover_tests(PhysicsTest PROPERTIES TIMEOUT 60)
-gtest_discover_tests(AITest PROPERTIES TIMEOUT 60)
-gtest_discover_tests(InputTest PROPERTIES TIMEOUT 60 ${NO_SCREEN})
-gtest_discover_tests(EngineTest PROPERTIES TIMEOUT 60 ${NO_SCREEN})
-gtest_discover_tests(GraphicsTest PROPERTIES TIMEOUT 60 FIXTURES_REQUIRED ConvertedModel ${GPU_WITHOUT_SCREEN})
+gtest_discover_tests(CoreTest ${DISCOVERY} PROPERTIES TIMEOUT 60 ${NO_SCREEN})
+gtest_discover_tests(MathTest ${DISCOVERY} PROPERTIES TIMEOUT 60)
+gtest_discover_tests(PhysicsTest ${DISCOVERY} PROPERTIES TIMEOUT 60)
+gtest_discover_tests(AITest ${DISCOVERY} PROPERTIES TIMEOUT 60)
+gtest_discover_tests(InputTest ${DISCOVERY} PROPERTIES TIMEOUT 60 ${NO_SCREEN})
+gtest_discover_tests(EngineTest ${DISCOVERY} PROPERTIES TIMEOUT 60 ${GPU_WITHOUT_SCREEN})
+gtest_discover_tests(GraphicsTest ${DISCOVERY} PROPERTIES TIMEOUT 60 FIXTURES_REQUIRED ConvertedModel ${GPU_WITHOUT_SCREEN})

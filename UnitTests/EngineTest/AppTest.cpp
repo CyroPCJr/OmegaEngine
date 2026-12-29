@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 #include <SDL3/SDL.h>
 
+#include <cstdlib>
 #include <functional>
 
 using namespace Omega;
@@ -29,6 +30,9 @@ namespace EngineTest
 			sOnUpdate = std::move(onUpdate);
 		}
 
+		// CI sets this variable where there must be a GPU, so that the tests cannot be skipped there
+		static bool IsGpuMissing() { return sInitialized == 0 && std::getenv("OMEGA_REQUIRE_GPU") == nullptr; }
+
 		static inline int sInitialized = 0;
 		static inline int sTerminated = 0;
 		static inline int sUpdated = 0;
@@ -51,6 +55,10 @@ namespace EngineTest
 		App app;
 		app.AddState<CountingState>("Counting");
 		app.Run({ "AppTest", 320u, 240u });
+		if (CountingState::IsGpuMissing())
+		{
+			GTEST_SKIP() << "No GPU device";
+		}
 
 		ASSERT_EQ(CountingState::sUpdated, 3);
 		ASSERT_EQ(CountingState::sRendered, 3);
@@ -72,6 +80,10 @@ namespace EngineTest
 		App app;
 		app.AddState<CountingState>("Counting");
 		app.Run({ "AppTest", 320u, 240u });
+		if (CountingState::IsGpuMissing())
+		{
+			GTEST_SKIP() << "No GPU device";
+		}
 
 		// The key arrives in the second frame and quits before the third
 		ASSERT_EQ(CountingState::sUpdated, 2);

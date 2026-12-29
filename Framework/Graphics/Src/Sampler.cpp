@@ -1,37 +1,22 @@
 #include "Precompiled.h"
 #include "Sampler.h"
 
-#include "D3DUtil.h"
+#include "GpuContext.h"
 
 using namespace Omega::Graphics;
 
 namespace
 {
-	D3D11_FILTER GetFilter(Sampler::Filter filter)
-	{
-		switch (filter)
-		{
-		case Sampler::Filter::Point: 	   return D3D11_FILTER_MIN_MAG_MIP_POINT;
-		case Sampler::Filter::Linear: 	   return D3D11_FILTER_MIN_MAG_MIP_LINEAR;
-		case Sampler::Filter::Anisotropic: return D3D11_FILTER_ANISOTROPIC;
-		}
-		return D3D11_FILTER_MIN_MAG_MIP_POINT;
-	}
-
-	D3D11_TEXTURE_ADDRESS_MODE GetAddressMode(Sampler::AddressMode mode)
+	SDL_GPUSamplerAddressMode GetAddressMode(Sampler::AddressMode mode)
 	{
 		switch (mode)
 		{
+		case Sampler::AddressMode::Mirror: return SDL_GPU_SAMPLERADDRESSMODE_MIRRORED_REPEAT;
+		case Sampler::AddressMode::Wrap: return SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
 		case Sampler::AddressMode::Border:
-			return D3D11_TEXTURE_ADDRESS_BORDER;
-		case Sampler::AddressMode::Clamp:
-			return D3D11_TEXTURE_ADDRESS_CLAMP;
-		case Sampler::AddressMode::Mirror:
-			return D3D11_TEXTURE_ADDRESS_MIRROR;
-		case Sampler::AddressMode::Wrap:
-			return D3D11_TEXTURE_ADDRESS_WRAP;
+		case Sampler::AddressMode::Clamp: break;
 		}
-		return D3D11_TEXTURE_ADDRESS_BORDER;
+		return SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
 	}
 }
 
@@ -42,37 +27,56 @@ Sampler::~Sampler()
 
 void Sampler::Initialize(Filter filter, AddressMode addressMode)
 {
-	auto d3dFilter = GetFilter(filter);
-	auto d3dAddressMode = GetAddressMode(addressMode);
+	GpuContext* context = GetGpuContext();
+	if (context == nullptr)
+	{
+		return;
+	}
 
-	D3D11_SAMPLER_DESC sampDesc{};
-	sampDesc.Filter = d3dFilter;
-	sampDesc.AddressU = d3dAddressMode;
-	sampDesc.AddressV = d3dAddressMode;
-	sampDesc.AddressW = d3dAddressMode;
-	sampDesc.BorderColor[0] = 1.0f;
-	sampDesc.BorderColor[1] = 1.0f;
-	sampDesc.BorderColor[2] = 1.0f;
-	sampDesc.BorderColor[3] = 1.0f;
-	sampDesc.ComparisonFunc = D3D11_COMPARISON_NEVER;
-	sampDesc.MinLOD = 0;
-	sampDesc.MaxLOD = D3D11_FLOAT32_MAX;
+	const bool isPoint = filter == Filter::Point;
+	SDL_GPUSamplerCreateInfo info{};
+	info.min_filter = isPoint ? SDL_GPU_FILTER_NEAREST : SDL_GPU_FILTER_LINEAR;
+	info.mag_filter = info.min_filter;
+	info.mipmap_mode = isPoint ? SDL_GPU_SAMPLERMIPMAPMODE_NEAREST : SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
+	info.address_mode_u = GetAddressMode(addressMode);
+	info.address_mode_v = info.address_mode_u;
+	info.address_mode_w = info.address_mode_u;
+	info.enable_anisotropy = filter == Filter::Anisotropic;
+	info.max_anisotropy = 16.0f;
+	info.max_lod = 1000.0f; // every mipmap
 
-	auto hr = GetDevice()->CreateSamplerState(&sampDesc, &mSampler);
-	OMEGAASSERT(SUCCEEDED(hr), "Failed to create sampler state.");
+	mSampler = SDL_CreateGPUSampler(context->GetDevice(), &info);
+	if (mSampler == nullptr)
+	{
+		LogGpuError("Failed to create a sampler");
+	}
 }
 
 void Sampler::Terminate()
 {
-	SafeRelease(mSampler);
+	if (mSampler == nullptr)
+	{
+		return;
+	}
+	if (GpuContext* context = GetGpuContext())
+	{
+		context->Release(mSampler);
+	}
+	mSampler = nullptr;
 }
 
 void Sampler::BindPS(uint32_t slot) const
 {
-	GetContext()->PSSetSamplers(slot, 1, &mSampler);
+	if (GpuContext* context = GetGpuContext())
+	{
+		context->pixelStage.samplers.at(slot) = mSampler;
+	}
 }
 
 void Sampler::BindVS(uint32_t slot) const
 {
-	GetContext()->VSSetSamplers(slot, 1, &mSampler);
+	if (GpuContext* context = GetGpuContext())
+	{
+		context->vertexStage.samplers.at(slot) = mSampler;
+	}
 }

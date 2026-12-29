@@ -1,6 +1,7 @@
 #include "Precompiled.h"
 #include "ObjLoader.h"
 
+using namespace Omega;
 using namespace Omega::Graphics;
 
 void ObjLoader::Load(const std::filesystem::path& filePath, float scale, Mesh& mesh)
@@ -10,9 +11,8 @@ void ObjLoader::Load(const std::filesystem::path& filePath, float scale, Mesh& m
 	std::vector<Math::Vector3> normals;
 	std::vector<Math::Vector2> uvs;
 
-	FILE* file = nullptr;
-	fopen_s(&file, filePath.u8string().c_str(), "r");
-	OMEGAASSERT(file != nullptr, "[ObjLoader] Failed to open file %s", filePath.u8string().c_str());
+	FILE* file = Core::FileOpen(filePath, "r");
+	OMEGAASSERT(file != nullptr, "[ObjLoader] Failed to open file %s", filePath.string().c_str());
 	if (file == nullptr)
 	{
 		return;
@@ -21,7 +21,7 @@ void ObjLoader::Load(const std::filesystem::path& filePath, float scale, Mesh& m
 	while (true)
 	{
 		char buffer[128]{};
-		if (fscanf_s(file, "%s", buffer, sizeof(buffer)) == EOF)
+		if (fscanf(file, "%127s", buffer) == EOF)
 		{
 			break;
 		}
@@ -29,19 +29,19 @@ void ObjLoader::Load(const std::filesystem::path& filePath, float scale, Mesh& m
 		if (strcmp(buffer, "v") == 0)
 		{
 			Math::Vector3 position;
-			fscanf_s(file, "%f %f %f\n", &position.x, &position.y, &position.z);
+			fscanf(file, "%f %f %f\n", &position.x, &position.y, &position.z);
 			positions.push_back(position * scale);
 		}
 		else if (strcmp(buffer, "vt") == 0)
 		{
 			Math::Vector2 uv;
-			fscanf_s(file, "%f %f\n", &uv.x, &uv.y);
+			fscanf(file, "%f %f\n", &uv.x, &uv.y);
 			uvs.push_back({uv.x, 1.0f - uv.y});
 		}
 		else if (strcmp(buffer, "vn") == 0)
 		{
 			Math::Vector3 normal;
-			fscanf_s(file, "%f %f %f\n", &normal.x, &normal.y, &normal.z);
+			fscanf(file, "%f %f %f\n", &normal.x, &normal.y, &normal.z);
 			normals.push_back(normal);
 		}
 		else if (strcmp(buffer, "f") == 0)
@@ -50,7 +50,7 @@ void ObjLoader::Load(const std::filesystem::path& filePath, float scale, Mesh& m
 			if (file != nullptr)
 			{
 				fgets(buffer, sizeof(buffer), file);
-				if (sscanf_s(buffer, "%d/%d/%d %d/%d/%d %d/%d/%d %d/%d/%d\n",
+				if (sscanf(buffer, "%u/%u/%u %u/%u/%u %u/%u/%u %u/%u/%u\n",
 					&v[0], &t[0], &n[0],
 					&v[1], &t[1], &n[1],
 					&v[2], &t[2], &n[2],
@@ -80,7 +80,7 @@ void ObjLoader::Load(const std::filesystem::path& filePath, float scale, Mesh& m
 					normalIndices.push_back(n[2]);
 					normalIndices.push_back(n[3]);
 				}
-				else if (sscanf_s(buffer, "%d/%d/%d %d/%d/%d %d/%d/%d\n",
+				else if (sscanf(buffer, "%u/%u/%u %u/%u/%u %u/%u/%u\n",
 					&v[0], &t[0], &n[0],
 					&v[1], &t[1], &n[1],
 					&v[2], &t[2], &n[2]) == 9)
@@ -99,7 +99,7 @@ void ObjLoader::Load(const std::filesystem::path& filePath, float scale, Mesh& m
 				}
 				else
 				{
-					OMEGAASSERT(false, "[ObjLoader] Failed to open file %s", filePath.u8string().c_str());
+					OMEGAASSERT(false, "[ObjLoader] Failed to open file %s", filePath.string().c_str());
 				}
 			}
 		}

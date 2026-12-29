@@ -1,67 +1,36 @@
 #include "Precompiled.h"
 #include "RasterizerState.h"
 
-#include "D3DUtil.h"
+#include "GpuContext.h"
 
 using namespace Omega::Graphics;
 
-namespace
-{
-	inline D3D11_CULL_MODE GetCullMode(RasterizerState::CullMode cullMode)
-	{
-		switch (cullMode)
-		{
-		case RasterizerState::CullMode::Front:
-			return D3D11_CULL_FRONT;
-		case RasterizerState::CullMode::Back:
-			return D3D11_CULL_BACK;
-		case RasterizerState::CullMode::None:
-			return D3D11_CULL_NONE;
-		}
-		return D3D11_CULL_NONE;
-	};
-
-	inline D3D11_FILL_MODE GetFillMode(RasterizerState::FillMode fillMode)
-	{
-		switch (fillMode)
-		{
-		case RasterizerState::FillMode::Solid:
-			return D3D11_FILL_SOLID;
-		case RasterizerState::FillMode::Wireframe:
-			return D3D11_FILL_WIREFRAME;
-		}
-		return D3D11_FILL_WIREFRAME;
-	};
-}
-
-RasterizerState::~RasterizerState()
-{
-	OMEGAASSERT(mRasterizerState == nullptr, "RasterizerState -- Rasterizer state not released!");
-}
-
 void RasterizerState::Initialize(CullMode cullMode, FillMode fillMode)
 {
-	D3D11_RASTERIZER_DESC desc{};
-	desc.CullMode = GetCullMode(cullMode);
-	desc.FillMode = GetFillMode(fillMode);
-	desc.DepthClipEnable = true;
-	desc.MultisampleEnable = true;
-
-	HRESULT hr = GetDevice()->CreateRasterizerState(&desc, &mRasterizerState);
-	OMEGAASSERT(SUCCEEDED(hr), "RasterizerState -- Failed to create rasterizer state.");
+	mCullMode = cullMode;
+	mFillMode = fillMode;
 }
 
 void RasterizerState::Terminate()
 {
-	SafeRelease(mRasterizerState);
+	mCullMode = CullMode::Back;
+	mFillMode = FillMode::Solid;
 }
 
 void RasterizerState::Set()
 {
-	GetContext()->RSSetState(mRasterizerState);
+	if (GpuContext* context = GetGpuContext())
+	{
+		context->cullMode = mCullMode;
+		context->fillMode = mFillMode;
+	}
 }
 
 void RasterizerState::Clear()
 {
-	GetContext()->RSSetState(nullptr);
+	if (GpuContext* context = GetGpuContext())
+	{
+		context->cullMode = CullMode::Back;
+		context->fillMode = FillMode::Solid;
+	}
 }

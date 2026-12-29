@@ -36,7 +36,7 @@ namespace Omega
 		Graphics::VertexShader mTerrainVertexShader;
 		Graphics::PixelShader mTerrainPixelShader;
 		Graphics::Sampler mSampler;
-		Graphics::Texture mGrassTexture;
+		std::optional<Graphics::Texture> mGrassTexture;
 
 		Graphics::Mesh mMesh;
 		Graphics::MeshBuffer mMeshBuffer;

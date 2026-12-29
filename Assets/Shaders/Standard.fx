@@ -39,10 +39,8 @@ cbuffer ShadowBuffer : register(b4)
 	matrix WVPLight;
 }
 
-cbuffer BoneTransformBuffer : register(b5)
-{
-    matrix boneTransforms[256];
-}
+// Constant buffer 5, up to 256 bones. It is larger than SDL accepts, so it is a structured buffer (t16 + 5).
+StructuredBuffer<matrix> boneTransforms : register(t21);
 
 Texture2D diffuseMap : register(t0);
 Texture2D specularMap : register(t1);

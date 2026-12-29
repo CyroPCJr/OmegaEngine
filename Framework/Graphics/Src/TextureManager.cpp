@@ -14,12 +14,11 @@ TextureId TextureManager::Load(const std::filesystem::path& fileName, bool isUse
 	std::filesystem::path fullName = mRootPath;
 	fullName = (isUseRootPath) ? fullName / fileName : fileName;
 
-	std::hash<std::string> hasher;
-	const TextureId hash = hasher(fullName.u8string());
+	const TextureId hash = std::filesystem::hash_value(fullName);
 	auto [iter, successful] = mInventory.insert({ hash , nullptr });
 	if (successful)
 	{
-		iter->second = std::move(std::make_unique<Texture>(fullName));
+		iter->second = std::make_unique<Texture>(fullName);
 	}
 
 	return hash;

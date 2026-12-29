@@ -8,9 +8,10 @@ if(WIN32)
 endif()
 
 # omega_add_shaders(<target> <file.fx>...)
-# Each file needs the entry points VS and PS. SDL expects the resources of each stage in
-# fixed register spaces, which the shaders receive as TEXTURE_SPACE and UNIFORM_SPACE.
+# Converts every function whose name starts with VS (vertex shader) or PS (pixel shader).
+# PSGreyScale of PostProcessing.fx becomes Shaders/PostProcessing.PSGreyScale.* next to the executables.
 function(omega_add_shaders target)
+	set(script "${PROJECT_SOURCE_DIR}/cmake/ConvertShader.cmake")
 	set(output_dir "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/Shaders")
 	set(outputs)
 
@@ -18,38 +19,37 @@ function(omega_add_shaders target)
 		get_filename_component(source "${source}" ABSOLUTE)
 		get_filename_component(name "${source}" NAME_WE)
 
-		foreach(stage vert frag)
-			if(stage STREQUAL "vert")
-				set(entry VS)
-				set(profile vs_5_1)
-				set(defines -DTEXTURE_SPACE=space0 -DUNIFORM_SPACE=space1)
+		set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
+		file(STRINGS "${source}" entries REGEX "^[A-Za-z0-9_]+ (VS|PS)[A-Za-z]*\\(")
+		list(TRANSFORM entries REPLACE "^[A-Za-z0-9_]+ ([A-Za-z]+)\\(.*" "\\1")
+
+		foreach(entry IN LISTS entries)
+			if(entry MATCHES "^VS")
+				set(stage vert)
 			else()
-				set(entry PS)
-				set(profile ps_5_1)
-				set(defines -DTEXTURE_SPACE=space2 -DUNIFORM_SPACE=space3)
+				set(stage frag)
 			endif()
 
-			set(output "${output_dir}/${name}.${stage}")
-			set(stage_outputs "${output}.spv" "${output}.msl")
-			set(dxbc_command)
+			set(output "${output_dir}/${name}.${entry}")
+			set(entry_outputs "${output}.txt" "${output}.spv" "${output}.msl")
+			set(fxc_argument)
 			if(WIN32)
-				list(APPEND stage_outputs "${output}.dxbc")
-				string(REPLACE "-D" "/D" fxc_defines "${defines}")
-				set(dxbc_command COMMAND "${FXC_EXECUTABLE}" /nologo /T ${profile} /E ${entry} ${fxc_defines} /Fo "${output}.dxbc" "${source}")
+				list(APPEND entry_outputs "${output}.dxbc")
+				set(fxc_argument "-DFXC=${FXC_EXECUTABLE}")
 			endif()
 
 			add_custom_command(
-				OUTPUT ${stage_outputs}
+				OUTPUT ${entry_outputs}
 				COMMAND "${CMAKE_COMMAND}" -E make_directory "${output_dir}"
-				# -D reads the file as HLSL
-				COMMAND "${GLSLANG_EXECUTABLE}" --quiet -D -V -S ${stage} -e main --source-entrypoint ${entry} ${defines} -o "${output}.spv" "${source}"
-				COMMAND "${SPIRV_CROSS_EXECUTABLE}" "${output}.spv" --msl --msl-version 20100 --msl-decoration-binding --remove-unused-variables --output "${output}.msl"
-				${dxbc_command}
-				DEPENDS "${source}"
-				COMMENT "Converting shader ${name}.${stage}"
+				COMMAND "${CMAKE_COMMAND}"
+					"-DSOURCE=${source}" -DENTRY=${entry} -DSTAGE=${stage} "-DOUTPUT=${output}"
+					"-DGLSLANG=${GLSLANG_EXECUTABLE}" "-DSPIRV_CROSS=${SPIRV_CROSS_EXECUTABLE}" ${fxc_argument}
+					-P "${script}"
+				DEPENDS "${source}" "${script}"
+				COMMENT "Converting shader ${name}.${entry}"
 				VERBATIM
 			)
-			list(APPEND outputs ${stage_outputs})
+			list(APPEND outputs ${entry_outputs})
 		endforeach()
 	endforeach()
 

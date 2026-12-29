@@ -1,15 +1,11 @@
 #pragma once
 
-#include "D3DCommon.h"
 #include "TextureManager.h"
 #include "TextureTypes.h"
-#include <DirectXTK/Inc/CommonStates.h>
-#include <DirectXTK/Inc/SpriteBatch.h>
-
-namespace DirectX { class CommonStates; class SpriteBatch; }
 
 namespace Omega::Graphics
 {
+	class SpriteBatch;
 	class Texture;
 
 	class SpriteRenderer
@@ -43,7 +39,7 @@ namespace Omega::Graphics
 			float rotation{ 0.0f };
 		};
 
-		explicit SpriteRenderer() noexcept(false);
+		explicit SpriteRenderer();
 		~SpriteRenderer() noexcept;
 
 		SpriteRenderer(const SpriteRenderer&) = delete;
@@ -52,9 +48,8 @@ namespace Omega::Graphics
 		SpriteRenderer(SpriteRenderer&&) = delete;
 		SpriteRenderer& operator=(SpriteRenderer&&) = delete;
 
-		void BeginRender();
+		// Shows the sprites of this frame
 		void Render();
-		void EndRender();
 
 		void DrawSprite(SpriteCommand&& spriteCommandsArgs);
 
@@ -62,16 +57,11 @@ namespace Omega::Graphics
 		void ClearAllTextures() noexcept;
 
 	private:
-		void Draw(const Texture& texture, SpriteCommand&& spriteCommandsArgs);
-
-		DirectX::XMFLOAT2 GetOrigin(uint32_t width, uint32_t height, Pivot pivot);
-		constexpr DirectX::SpriteEffects GetSpriteEffects(Flip flip) noexcept;
-		constexpr DirectX::XMFLOAT2 ToXMFLOAT2(const Omega::Math::Vector2& v);
+		void Draw(const Texture& texture, const SpriteCommand& command);
 
 		std::vector<SpriteCommand> mSpriteCommands;
 		std::unique_ptr<TextureManager> mTextureManager;
-		std::unique_ptr<DirectX::CommonStates> mCommonStates;
-		std::unique_ptr<DirectX::SpriteBatch> mSpriteBatch;
+		std::unique_ptr<SpriteBatch> mSpriteBatch;
 	};
 
 }

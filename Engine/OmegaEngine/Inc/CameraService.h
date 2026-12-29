@@ -8,7 +8,7 @@ namespace Omega
 	class CameraService final: public Service
 	{
 	public:
-		META_CLASS_DECLARE;
+		META_DERIVED_DECLARE
 
 		void Initialize() override;
 

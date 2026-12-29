@@ -23,8 +23,7 @@ void Cloth::Initialize(const Settings& settings)
 	mVertexShader.Initialize(doTexturingShaderPath, VertexPX::Format);
 	mPixelShader.Initialize(doTexturingShaderPath);
 	mSampler.Initialize(Sampler::Filter::Anisotropic, Sampler::AddressMode::Border);
-	//TODO: corrigir isso e executar o ctor ao inves do metodo Initialize
-	//mTexture.Initialize(mSettings.path); 
+	mTexture.emplace(mSettings.path);
 
 	mConstantBuffer.Initialize(sizeof(Matrix4));
 	mRasterizer.Initialize(RasterizerState::CullMode::None, RasterizerState::FillMode::Solid);
@@ -44,7 +43,7 @@ void Cloth::Render(const Camera& camera)
 		mVertexShader.Bind();
 		mPixelShader.Bind();
 		mSampler.BindPS();
-		mTexture.BindPS();
+		mTexture->BindPS();
 
 		auto matrixViewProjection = Transpose(view * projection);
 		mConstantBuffer.Update(&matrixViewProjection);
@@ -76,6 +75,7 @@ void Cloth::Update(float deltaTime)
 void Cloth::Terminate()
 {
 	mConstantBuffer.Terminate();
+	mTexture.reset();
 	mSampler.Terminate();
 	mPixelShader.Terminate();
 	mVertexShader.Terminate();
@@ -85,7 +85,7 @@ void Cloth::Terminate()
 
 void Cloth::InitializeParticles()
 {
-	Math::Vector3 offset = { -0.5f * mSettings.width + mSettings.startPosition.x, 0.5f * mSettings.height + mSettings.startPosition.y, 0.0f };
+	[[maybe_unused]] Math::Vector3 offset = { -0.5f * mSettings.width + mSettings.startPosition.x, 0.5f * mSettings.height + mSettings.startPosition.y, 0.0f };
 	//mParticles.clear();
 	mPhysicsWorld.Clear(true);
 	for (uint32_t y = 0; y < mSettings.height; y++)
