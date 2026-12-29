@@ -4,6 +4,7 @@
 #include "MetaRegistration.h"
 
 #include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_stdinc.h>
 
 using namespace Omega;
 using namespace Omega::Core;
@@ -59,6 +60,10 @@ void App::Run(const AppConfig& appConfig)
 	mCurrentState = mAppState.begin()->second.get();
 	mCurrentState->Initialize();
 
+	// The tests set this variable to run the examples for a short time
+	const char* frameLimit = SDL_getenv("OMEGA_EXIT_AFTER_FRAMES");
+	int remainingFrames = frameLimit != nullptr ? SDL_atoi(frameLimit) : 0;
+
 	mRunning = true;
 	auto& inputSystem = InputSystem::Get()->get();
 
@@ -89,6 +94,11 @@ void App::Run(const AppConfig& appConfig)
 		AppGraphics::BeginDebugUI();
 		mCurrentState->DebugUI();
 		AppGraphics::EndRender(fpsCounter, appConfig.showFps);
+
+		if (remainingFrames > 0 && --remainingFrames == 0)
+		{
+			Quit();
+		}
 
 		//OnGameLoop
 	}

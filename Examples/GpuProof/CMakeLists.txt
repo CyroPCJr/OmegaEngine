@@ -1,2 +1,1 @@
-add_executable(GpuProof Main.cpp)
-target_link_libraries(GpuProof PRIVATE Omega::Engine)
+omega_add_example(GpuProof Main.cpp)

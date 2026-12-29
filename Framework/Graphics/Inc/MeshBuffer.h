@@ -17,6 +17,7 @@ namespace Omega::Graphics
 		};
 
 		template<class MeshType>
+			requires requires(const MeshType& mesh) { mesh.vertices; }
 		void Initialize(const MeshType& mesh, bool dynamic = false)
 		{
 			Initialize(mesh.vertices.data(),
