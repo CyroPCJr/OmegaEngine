@@ -19,7 +19,7 @@ The purpose to build this project to understand better how engines works under t
 
 ## How to use it
 
-The engine is being ported from Visual Studio to CMake, Ninja and Conan. For now, the CMake build covers `Core`, `Math`, `Input`, `Physics`, `AI`, `Graphics`, `OmegaEngine`, the `ModelImporter` tool, the examples of `VGP242` and `VGP330`, `GpuProof` and the unit tests. All of it draws with SDL GPU, without Direct3D 11. The examples of `VGP332` and `VGP334` have not been ported yet.
+The engine is being ported from Visual Studio to CMake, Ninja and Conan. For now, the CMake build covers `Core`, `Math`, `Input`, `Physics`, `AI`, `Graphics`, `OmegaEngine`, the `ModelImporter` tool, the examples of `VGP242`, `VGP330` and `VGP332`, `GpuProof` and the unit tests. All of it draws with SDL GPU, without Direct3D 11. The examples of `VGP334` have not been ported yet, and the `FinalProject` of `VGP332` needs a library that is not in the repository.
 
 `Omega.sln` stays in the repository for reference only. It no longer builds on this branch. The last version for Visual Studio is on commit `4709ea1`.
 
