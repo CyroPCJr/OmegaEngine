@@ -157,9 +157,9 @@ MeshPX MeshBuilder::CreateCylinderPX(float radius, int rings, int slices)
 		mesh.vertices.emplace_back(VertexPX{ { 0.0f, (height * 0.5f), 0.0f }, j * uStep, 1.0f });
 	}
 
-	for (size_t i{ 0u }; i + 1 < rings + 2; ++i)
+	for (size_t i{ 0u }; i + 1 < static_cast<size_t>(rings) + 2; ++i)
 	{
-		for (size_t j{ 0u }; j < slices; ++j)
+		for (size_t j{ 0u }; j < static_cast<size_t>(slices); ++j)
 		{
 			mesh.indices.push_back((j + 0u) + ((i + 0u) * (slices + 1u)));
 			mesh.indices.push_back((j + 0u) + ((i + 1u) * (slices + 1u)));
@@ -390,9 +390,9 @@ Mesh MeshBuilder::CreateSphere(float radius, int rings, int slices, bool isSpace
 	}
 	
 	size_t a, b, c, d;
-	for (size_t y{ 0u }; y < rings; ++y)
+	for (size_t y{ 0u }; y < static_cast<size_t>(rings); ++y)
 	{
-		for (size_t x{ 0u }; x <= slices; ++x)
+		for (size_t x{ 0u }; x <= static_cast<size_t>(slices); ++x)
 		{
 			a = (x % (slices + 1u));
 			b = ((x + 1u) % (slices + 1u));

@@ -2,6 +2,6 @@
 
 namespace Omega::Core::TimeUtil
 {
-	const float GetTime() noexcept;
-	const float GetDeltaTime() noexcept;
+	float GetTime() noexcept;
+	float GetDeltaTime() noexcept;
 }

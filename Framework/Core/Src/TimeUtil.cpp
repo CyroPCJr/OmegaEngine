@@ -6,7 +6,7 @@ using namespace std::chrono;
 namespace Omega::Core::TimeUtil 
 {
 
-	const float GetTime() noexcept 
+	float GetTime() noexcept 
 	{
 		// here initialize the first call because its static and cons, so never change
 		const static auto startTime = high_resolution_clock::now();
@@ -15,7 +15,7 @@ namespace Omega::Core::TimeUtil
 		return elapsedTime.count();
 	}
 
-	const float GetDeltaTime() noexcept
+	float GetDeltaTime() noexcept
 	{
 		static auto lastTime = steady_clock::now();
 		const auto currentTime = steady_clock::now();

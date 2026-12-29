@@ -13,8 +13,6 @@ public:
 protected:
 	float mPosition{ 0.0f };
 	bool mAutomatic{ true };
-private:
-	char mPadding[3]{};
 };
 
 class Tesla final : public Car
@@ -24,7 +22,6 @@ public:
 		void Move() { mPosition += 10.f; }
 private:
 	bool mGPS{ true };
-	char mPadding[3]{};
 };
 
 META_CLASS_BEGIN(Car)
@@ -55,8 +52,6 @@ namespace CoreTest
 
 	TEST(MetaTest, TestMetaPointer)
 	{
-		float* floatPtr = nullptr;
-
 		auto metaType = Meta::GetMetaType<float*>();
 		ASSERT_TRUE(metaType->GetCategory() == Meta::MetaType::Category::Pointer);
 		ASSERT_STREQ(metaType->GetName().c_str(), "Pointer");

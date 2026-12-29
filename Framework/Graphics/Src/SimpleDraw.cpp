@@ -160,11 +160,8 @@ namespace Omega::Graphics
 		void AddBone(const Math::Matrix4& transform, const Color& color)
 		{
 			Math::Vector3 right = Math::GetRight(transform);
-			Math::Vector3 up = Math::GetUp(transform);
-			Math::Vector3 left = Math::GetLook(transform);
 			Math::Vector3 position = Math::GetTranslation(transform);
 
-			auto base = position;
 			auto direction = right - position;
 			constexpr int sectors = 4;
 			auto side = Math::Normalize(Math::Cross(position, direction)) * 1.0f;
