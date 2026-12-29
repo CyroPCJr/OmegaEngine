@@ -1,6 +1,9 @@
 #include "Precompiled.h"
 #include "Cloth.h"
 
+#include <Math/Inc/RandomHelper.h>
+#include <Physics/Inc/Particle.h>
+
 using namespace Omega;
 using namespace Omega::Graphics;
 using namespace Omega::Math;
@@ -65,10 +68,11 @@ void Cloth::Update(float deltaTime)
 
 	if (mShowCloth)
 	{
-		/*for (size_t i = 0; i < mPhysicsWorld.GetParticles().size(); ++i)
+		const auto particles = mPhysicsWorld.GetParticleManager().GetAllParticles();
+		for (size_t i = 0; i < particles.size(); ++i)
 		{
-			mMeshPlane.vertices[i].position = mPhysicsWorld.GetParticles()[i]->position;
-		}*/
+			mMeshPlane.vertices[i].position = particles[i]->position;
+		}
 	}
 }
 
@@ -85,65 +89,43 @@ void Cloth::Terminate()
 
 void Cloth::InitializeParticles()
 {
-	[[maybe_unused]] Math::Vector3 offset = { -0.5f * mSettings.width + mSettings.startPosition.x, 0.5f * mSettings.height + mSettings.startPosition.y, 0.0f };
-	//mParticles.clear();
+	const Vector3 offset = { -0.5f * mSettings.width + mSettings.startPosition.x, 0.5f * mSettings.height + mSettings.startPosition.y, mSettings.startPosition.z };
 	mPhysicsWorld.Clear(true);
-	for (uint32_t y = 0; y < mSettings.height; y++)
+
+	RandomHelper randomHelper;
+	ParticleManager& particleManager = mPhysicsWorld.GetParticleManager();
+	std::vector<Particle*> particles; // In the same order as the vertices of the mesh
+	particles.reserve(mSettings.width * mSettings.height);
+	for (size_t y = 0; y < mSettings.height; ++y)
 	{
-		for (uint32_t x = 0; x < mSettings.width; x++)
+		for (size_t x = 0; x < mSettings.width; ++x)
 		{
-			//auto particle = std::make_unique<Particle>();
-			
-			/*particle->SetPosition({ offset.x + static_cast<float>(x), offset.y - static_cast<float>(y) , offset.z });
-			particle->SetVelocity(Random::RandomVector3({ -0.05f, -0.01f, -0.05f }, { 0.01f, 0.5f, 0.05f }));
-			particle->radius = 0.1f;
-			particle->bounce = 0.3f;*/
-			//mPhysicsWorld.AddParticle(particle);
-
-
-			//BCK
-			/*mParticles.push_back(new Particle());
-			mParticles.back()->SetPosition({ offset.x + static_cast<float>(x), offset.y - static_cast<float>(y) , offset.z });
-			mParticles.back()->SetVelocity({ Random::RandomFloat(-0.05f,0.01f) ,Random::RandomFloat(-0.1f,0.5f),Random::RandomFloat(-0.05f,0.05f) });
-			mParticles.back()->radius = 0.1f;
-			mParticles.back()->bounce = 0.3f;
-			mPhysicsWorld.AddParticle(mParticles.back());*/
+			Particle& particle = particleManager.AddParticle({ offset.x + static_cast<float>(x), offset.y - static_cast<float>(y), offset.z });
+			particle.SetVelocity(randomHelper.RandomVector3({ -0.05f, -0.01f, -0.05f }, { 0.01f, 0.5f, 0.05f }));
+			particle.radius = 0.1f;
+			particle.bounce = 0.3f;
+			particles.push_back(&particle);
 		}
 	}
 
-
-	//for (uint32_t y = 0; y < mSettings.height; y++)
-	//{
-	//	for (uint32_t x = 0; x < mSettings.width; x++)
-	//	{
-	//		const auto particle = mPhysicsWorld.GetParticles()[GetIndex(x, y, mSettings.width)].get();
-
-	//		////if (y == 0 && (x == 0 || x == static_cast<int>(mWidth * 0.5f) || x == mWidth - 1))
-	//		if (y == 0 || x == mSettings.width) // now fixed the particles all in the top position
-	//		{
-	//			//auto c1 = new Fixed(mPhysicsWorld.GetParticles()[GetIndex(x, y, mSettings.width)].get()); // fixed
-	//			std::unique_ptr<Constraint> c1 = std::make_unique<Fixed>(mPhysicsWorld.GetParticles()[GetIndex(x, y, mSettings.width)].get());
-	//			
-	//			mPhysicsWorld.AddConstraint(c1);
-	//		}
-
-	//		if (x + 1 < mSettings.width)
-	//		{
-	//			//auto c1 = new Spring(mPhysicsWorld.GetParticles()[GetIndex(x, y, mSettings.width)].get(), mPhysicsWorld.GetParticles()[GetIndex(x + 1, y, mSettings.width)].get());
-	//			std::unique_ptr<Constraint> c1 = std::make_unique<Spring>(mPhysicsWorld.GetParticles()[GetIndex(x, y, mSettings.width)].get(), mPhysicsWorld.GetParticles()[GetIndex(x + 1, y, mSettings.width)].get());
-	//			//auto nextParticle = mPhysicsWorld.GetParticles()[GetIndex(x + 1, y, mSettings.width)].get();
-	//			//std::unique_ptr<Constraint> c1 = std::make_unique<Spring>(particle, nextParticle);
-	//			mPhysicsWorld.AddConstraint(c1);
-	//		}
-
-	//		if (y + 1 < mSettings.height)
-	//		{
-	//			//auto c2 = new Spring(mPhysicsWorld.GetParticles()[GetIndex(x, y, mSettings.width)].get(), mPhysicsWorld.GetParticles()[GetIndex(x, y + 1, mSettings.width)].get());
-	//			std::unique_ptr<Constraint> c2 = std::make_unique<Spring>(mPhysicsWorld.GetParticles()[GetIndex(x, y, mSettings.width)].get(), mPhysicsWorld.GetParticles()[GetIndex(x, y + 1, mSettings.width)].get());
-	//			//auto nextParticle = mPhysicsWorld.GetParticles()[GetIndex(x + 1, y, mSettings.width)].get();
-	//			//std::unique_ptr<Constraint> c2 = std::make_unique<Spring>(particle, nextParticle);
-	//			mPhysicsWorld.AddConstraint(c2);
-	//		}
-	//	}
-	//}
+	auto& constraints = particleManager.GetConstraints();
+	for (size_t y = 0; y < mSettings.height; ++y)
+	{
+		for (size_t x = 0; x < mSettings.width; ++x)
+		{
+			const size_t index = (y * mSettings.width) + x;
+			if (y == 0) // The cloth hangs from its first row
+			{
+				constraints.push_back(std::make_unique<Fixed>(particles[index]));
+			}
+			if (x + 1 < mSettings.width)
+			{
+				constraints.push_back(std::make_unique<Spring>(particles[index], particles[index + 1]));
+			}
+			if (y + 1 < mSettings.height)
+			{
+				constraints.push_back(std::make_unique<Spring>(particles[index], particles[index + mSettings.width]));
+			}
+		}
+	}
 }

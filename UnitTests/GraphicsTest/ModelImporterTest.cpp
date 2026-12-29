@@ -163,6 +163,12 @@ namespace GraphicsTest
 					ASSERT_NO_FATAL_FAILURE(ExpectNear(
 						converted.boneAnimations[i]->GetPositionOptimized(time),
 						expected.boneAnimations[i]->GetPositionOptimized(time)));
+
+					// q and -q are the same rotation
+					const float dot = Math::Dot(
+						converted.boneAnimations[i]->GetRotationOptimized(time),
+						expected.boneAnimations[i]->GetRotationOptimized(time));
+					ASSERT_NEAR(std::abs(dot), 1.0f, kTolerance) << "bone " << i << " at time " << time;
 				}
 			}
 		}

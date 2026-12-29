@@ -15,7 +15,7 @@ void AnimationIO::Write(FILE* file, const Animation& animation)
 	fprintf(file, "RotationCount: %d\n", static_cast<int>(animation.mRotationKeys.size()));
 	for (auto& rotation : animation.mRotationKeys)
 	{
-		fprintf(file, "Rotation/Time: %f %f %f %.2f\n", rotation.key.x, rotation.key.y, rotation.key.z, rotation.time);
+		fprintf(file, "Rotation/Time: %f %f %f %f %.2f\n", rotation.key.x, rotation.key.y, rotation.key.z, rotation.key.w, rotation.time);
 	}
 
 	fprintf(file, "ScaleCount: %d\n", static_cast<int>(animation.mScaleKeys.size()));
@@ -46,7 +46,9 @@ void AnimationIO::Read(FILE* file, Animation& animation)
 		animation.mRotationKeys.resize(count);
 		for (auto& rotation : animation.mRotationKeys)
 		{
-			fscanf(file, "Rotation/Time: %f %f %f %f\n", &rotation.key.x, &rotation.key.y, &rotation.key.z, &rotation.time);
+			[[maybe_unused]] const int valuesRead = fscanf(file, "Rotation/Time: %f %f %f %f %f\n", &rotation.key.x, &rotation.key.y, &rotation.key.z, &rotation.key.w, &rotation.time);
+			// Files from before w was saved have one value less
+			OMEGAASSERT(valuesRead == 5, "AnimationIO -- Incomplete rotation. Convert the model again with ModelImporter.");
 		}
 	}
 

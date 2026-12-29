@@ -62,6 +62,7 @@ set_tests_properties(ModelImporter.ConvertFbx PROPERTIES FIXTURES_SETUP Converte
 
 add_executable(GraphicsTest
 	TestMain.cpp
+	GraphicsTest/AnimationIOTest.cpp
 	GraphicsTest/DebugUITest.cpp
 	GraphicsTest/GraphicsSystemTest.cpp
 	GraphicsTest/EasingTest.cpp
