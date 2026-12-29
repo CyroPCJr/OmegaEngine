@@ -77,8 +77,15 @@ Matrix4 Matrix4::RotationQuaternion(const Quaternion& q) noexcept
 Matrix4 Matrix4::Transform(const Vector3& translation, const Quaternion& rotation, const Vector3& scale) noexcept
 {
 	Math::Matrix4 transform = Math::Matrix4::RotationQuaternion(rotation);
+	// Scaling * Rotation: each row of the rotation is scaled by its own axis
 	transform._11 *= scale.x;
+	transform._12 *= scale.x;
+	transform._13 *= scale.x;
+	transform._21 *= scale.y;
 	transform._22 *= scale.y;
+	transform._23 *= scale.y;
+	transform._31 *= scale.z;
+	transform._32 *= scale.z;
 	transform._33 *= scale.z;
 	transform._41 = translation.x;
 	transform._42 = translation.y;
@@ -181,7 +188,7 @@ Quaternion Quaternion::RotationFromTo(const Vector3& from, const Vector3& to)
 			rotationAxis = Cross(Vector3::XAxis, localFrom);
 		}
 		rotationAxis = Normalize(rotationAxis);
-		return Quaternion::RotationAxis(rotationAxis, 180.0f);
+		return Quaternion::RotationAxis(rotationAxis, Constants::Pi);
 	}
 
 	rotationAxis = Cross(localFrom, localTo);
@@ -293,7 +300,7 @@ bool Omega::Math::IsContained(const Vector3& point, const AABB& aabb)
 	const auto max = aabb.Max();
 	if ((point.x < min.x) || (point.x > max.x) ||
 		(point.y < min.y) || (point.y > max.y) ||
-		(point.z < min.z) || (point.y > max.z))
+		(point.z < min.z) || (point.z > max.z))
 	{
 		return false;
 	}
