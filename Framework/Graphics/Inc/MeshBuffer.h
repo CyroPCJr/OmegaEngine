@@ -43,6 +43,10 @@ namespace Omega::Graphics
 		void Update(const void* vertexData, uint32_t numVertices);
 		void Terminate();
 		void Draw() const;
+		// Only some of the vertices, without the indices
+		void Draw(uint32_t firstVertex, uint32_t vertexCount) const;
+
+		uint32_t GetMaxVertexCount() const noexcept { return mVertexBuffer != nullptr ? mMaxVertexCount : 0u; }
 
 	private:
 		void Initialize(const void* vertices, unsigned int vertexSize, unsigned int vertexCount, const uint32_t* indices, unsigned int indexCount, bool dynamic);

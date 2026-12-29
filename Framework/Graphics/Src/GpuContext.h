@@ -44,6 +44,7 @@ namespace Omega::Graphics
 			SDL_GPUBuffer* vertices = nullptr;
 			SDL_GPUBuffer* indices = nullptr; // null to draw the vertices in order
 			uint32_t vertexSize = 0;
+			uint32_t first = 0;
 			uint32_t count = 0; // of indices, or of vertices without them
 			MeshBuffer::Topology topology = MeshBuffer::Topology::Triangles;
 		};

@@ -261,11 +261,11 @@ void GpuContext::Draw(const Mesh& mesh)
 	{
 		const SDL_GPUBufferBinding indices{ mesh.indices, 0 };
 		SDL_BindGPUIndexBuffer(mPass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-		SDL_DrawGPUIndexedPrimitives(mPass, mesh.count, 1, 0, 0, 0);
+		SDL_DrawGPUIndexedPrimitives(mPass, mesh.count, 1, mesh.first, 0, 0);
 	}
 	else
 	{
-		SDL_DrawGPUPrimitives(mPass, mesh.count, 1, 0, 0);
+		SDL_DrawGPUPrimitives(mPass, mesh.count, 1, mesh.first, 0);
 	}
 }
 

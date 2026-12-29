@@ -509,7 +509,7 @@ namespace GraphicsTest
 
 	TEST_F(GraphicsSystemTest, SimpleDrawShowsLines)
 	{
-		SimpleDraw::StaticInitialize(1000);
+		SimpleDraw::StaticInitialize(4000);
 		ASSERT_NO_FATAL_FAILURE(DrawFrame([this]
 		{
 			SimpleDraw::AddLine({ -1.0f, 0.5f, 5.0f }, { 1.0f, 0.5f, 5.0f }, Colors::Red);
@@ -520,6 +520,22 @@ namespace GraphicsTest
 		// The line can be on either side of the exact row
 		const Pixel red{ 255, 0, 0, 255 };
 		EXPECT_TRUE(GetScenePixel(0.0f, 0.5f, 5.0f) == red || GetScenePixel(0.0f, 0.5f + 0.02f, 5.0f) == red || GetScenePixel(0.0f, 0.5f - 0.02f, 5.0f) == red);
+
+		// More than the buffer had, in one frame together with the 3D lines
+		ASSERT_NO_FATAL_FAILURE(DrawFrame([this]
+		{
+			SimpleDraw::AddLine({ -1.0f, 0.5f, 5.0f }, { 1.0f, 0.5f, 5.0f }, Colors::Red);
+			for (int row = 0; row < 350; ++row)
+			{
+				for (int i = 0; i < 5; ++i)
+				{
+					SimpleDraw::AddScreenLine(100.0f, static_cast<float>(row) + 0.5f, 200.0f, static_cast<float>(row) + 0.5f, Colors::Lime);
+				}
+			}
+			SimpleDraw::Render(mCamera);
+		}));
+		EXPECT_EQ(std::count(mPixels.begin(), mPixels.end(), Pixel{ 0, 255, 0, 255 }), 350 * 100);
+		EXPECT_GT(std::count(mPixels.begin(), mPixels.end(), red), 50);
 
 		// Render empties the buffers
 		ASSERT_NO_FATAL_FAILURE(DrawFrame([this] { SimpleDraw::Render(mCamera); }));

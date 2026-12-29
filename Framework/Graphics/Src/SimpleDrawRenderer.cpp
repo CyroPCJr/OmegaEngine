@@ -5,7 +5,7 @@
 #include "VertexShader.h"
 #include "PixelShader.h"
 #include "ConstantBuffer.h"
-#include "MeshBuffer.h"
+#include "FrameVertices.h"
 #include "VertexTypes.h"
 #include "GraphicsSystem.h"
 
@@ -19,12 +19,11 @@ namespace
 	{
 	public:
 
-		void Initialize(uint32_t maxVertexCount)
+		void Initialize()
 		{
 			mVertexShader.Initialize("../../Assets/Shaders/SimpleDraw.fx", VertexPC::Format);
 			mPixelShader.Initialize("../../Assets/Shaders/SimpleDraw.fx");
 			mConstantBuffer.Initialize(sizeof(Matrix4));
-			mMeshBuffer.Initialize<VertexPC>(nullptr, maxVertexCount, true);
 		}
 
 		void Terminate()
@@ -32,11 +31,26 @@ namespace
 			mVertexShader.Terminate();
 			mPixelShader.Terminate();
 			mConstantBuffer.Terminate();
-			mMeshBuffer.Terminate();
+			mFrameVertices.Terminate();
 		}
 
 		void Render(const Camera& camera)
 		{
+			const auto lines = SimpleDraw::GetLineVertices();
+			const auto faces = SimpleDraw::GetFaceVertices();
+			const auto screenLines = SimpleDraw::GetScreenLineVertices();
+			mVertices.assign(lines.begin(), lines.end());
+			mVertices.insert(mVertices.end(), faces.begin(), faces.end());
+			mVertices.insert(mVertices.end(), screenLines.begin(), screenLines.end());
+			SimpleDraw::ClearBuffers();
+			if (mVertices.empty())
+			{
+				return;
+			}
+			const uint32_t lineCount = static_cast<uint32_t>(lines.size());
+			const uint32_t faceCount = static_cast<uint32_t>(faces.size());
+			MeshBuffer& mesh = mFrameVertices.Update(mVertices);
+
 			auto matView = camera.GetViewMatrix();
 			auto matProj = camera.GetPerspectiveMatrix();
 			const auto& transform = Math::Transpose(matView * matProj);
@@ -47,10 +61,12 @@ namespace
 			mPixelShader.Bind();
 
 			//Draw 3D Lines
-			DrawVertices(SimpleDraw::GetLineVertices(), MeshBuffer::Topology::Lines);
+			mesh.SetTopology(MeshBuffer::Topology::Lines);
+			mesh.Draw(0u, lineCount);
 
 			//Draw 3D Filled
-			DrawVertices(SimpleDraw::GetFaceVertices(), MeshBuffer::Topology::Triangles);
+			mesh.SetTopology(MeshBuffer::Topology::Triangles);
+			mesh.Draw(lineCount, faceCount);
 
 			//Draw 2D Lines
 			const auto& system = GraphicsSystem::Get()->get();
@@ -67,20 +83,13 @@ namespace
 			mConstantBuffer.Update(&transposeNDC);
 			mConstantBuffer.BindVS();
 
-			DrawVertices(SimpleDraw::GetScreenLineVertices(), MeshBuffer::Topology::Lines);
-
-			SimpleDraw::ClearBuffers();
+			mesh.SetTopology(MeshBuffer::Topology::Lines);
+			mesh.Draw(lineCount + faceCount, static_cast<uint32_t>(screenLines.size()));
 		}
 
 	private:
-		void DrawVertices(std::span<const VertexPC> vertices, MeshBuffer::Topology topology)
-		{
-			mMeshBuffer.Update(vertices.data(), static_cast<uint32_t>(vertices.size()));
-			mMeshBuffer.SetTopology(topology);
-			mMeshBuffer.Draw();
-		}
-
-		MeshBuffer mMeshBuffer;
+		std::vector<VertexPC> mVertices;
+		FrameVertices<VertexPC> mFrameVertices;
 		VertexShader mVertexShader;
 		PixelShader mPixelShader;
 		ConstantBuffer mConstantBuffer;
@@ -93,7 +102,7 @@ void SimpleDraw::StaticInitialize(uint32_t maxVertexCount)
 {
 	InitializeBuffers(maxVertexCount);
 	sRenderer = std::make_unique<SimpleDrawRenderer>();
-	sRenderer->Initialize(maxVertexCount);
+	sRenderer->Initialize();
 }
 
 void SimpleDraw::StaticTerminate()

@@ -89,6 +89,15 @@ void MeshBuffer::Draw() const
 {
 	if (GpuContext* context = GetGpuContext())
 	{
-		context->Draw({ mVertexBuffer, mIndexBuffer, mVertexSize, mIndexBuffer != nullptr ? mIndiceCount : mVertexCount, mTopology });
+		context->Draw({ mVertexBuffer, mIndexBuffer, mVertexSize, 0, mIndexBuffer != nullptr ? mIndiceCount : mVertexCount, mTopology });
+	}
+}
+
+void MeshBuffer::Draw(uint32_t firstVertex, uint32_t vertexCount) const
+{
+	OMEGAASSERT(firstVertex + vertexCount <= mVertexCount, "[MeshBuffer] There are only %u vertices.", mVertexCount);
+	if (GpuContext* context = GetGpuContext())
+	{
+		context->Draw({ mVertexBuffer, nullptr, mVertexSize, firstVertex, vertexCount, mTopology });
 	}
 }
