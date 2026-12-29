@@ -40,3 +40,21 @@ target_link_libraries(OmegaGraphics
 	PUBLIC Omega::GraphicsData SDL3::SDL3
 	PRIVATE OmegaImGui
 )
+
+# Standard.fx is missing: its vertex shader uses 5 constant buffers, and SDL accepts 4
+set(SHADERS_DIR "${PROJECT_SOURCE_DIR}/Assets/Shaders")
+omega_add_shaders(OmegaShaders
+	"${SHADERS_DIR}/DepthMap.fx"
+	"${SHADERS_DIR}/DoGouraudShading.fx"
+	"${SHADERS_DIR}/DoNothing.fx"
+	"${SHADERS_DIR}/DoPhongShading.fx"
+	"${SHADERS_DIR}/DoTexturing.fx"
+	"${SHADERS_DIR}/DoTransform.fx"
+	"${SHADERS_DIR}/Earth.fx"
+	"${SHADERS_DIR}/Ocean.fx"
+	"${SHADERS_DIR}/PostProcessing.fx"
+	"${SHADERS_DIR}/SimpleDoNothing.fx"
+	"${SHADERS_DIR}/SimpleDraw.fx"
+	"${SHADERS_DIR}/Terrain.fx"
+)
+add_dependencies(OmegaGraphics OmegaShaders)

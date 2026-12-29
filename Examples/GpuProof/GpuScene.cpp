@@ -155,7 +155,7 @@ SDL_GPUShader* GpuScene::LoadShader(const std::string& name, SDL_GPUShaderStage 
 	info.entrypoint = "main";
 
 	std::string path = SDL_GetBasePath();
-	path += "Shaders/" + name + (stage == SDL_GPU_SHADERSTAGE_VERTEX ? ".vert" : ".frag");
+	path += "Shaders/" + name + (stage == SDL_GPU_SHADERSTAGE_VERTEX ? ".VS" : ".PS");
 
 	const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(mDevice) & GetShaderFormats();
 	if (formats & SDL_GPU_SHADERFORMAT_MSL)
@@ -167,7 +167,6 @@ SDL_GPUShader* GpuScene::LoadShader(const std::string& name, SDL_GPUShaderStage 
 	else if (formats & SDL_GPU_SHADERFORMAT_DXBC)
 	{
 		info.format = SDL_GPU_SHADERFORMAT_DXBC;
-		info.entrypoint = stage == SDL_GPU_SHADERSTAGE_VERTEX ? "VS" : "PS";
 		path += ".dxbc";
 	}
 	else
