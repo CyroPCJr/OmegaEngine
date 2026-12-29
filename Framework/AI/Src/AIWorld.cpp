@@ -9,6 +9,18 @@ using namespace Omega::Graphics;
 // internal linkage
 namespace
 {
+	// Positions outside of the world belong to the nearest cell
+	unsigned int GetCellIndex(float position, float cellSize, unsigned int cellCount)
+	{
+		return static_cast<unsigned int>(Clamp(position / cellSize, 0.0f, static_cast<float>(cellCount - 1)));
+	}
+
+	float WrapCoordinate(float position, float size)
+	{
+		const float wrapped = position - std::floor(position / size) * size;
+		return wrapped < size ? wrapped : 0.0f; // rounding can give the size itself
+	}
+
 	template<class Element>
 	std::vector<Element*> GetElements(
 		const PartitionGrid<Entity>& grid,
@@ -18,15 +30,10 @@ namespace
 	)
 	{
 		std::vector<Element*> elements;
-		unsigned int minX = static_cast<unsigned int>((range.center.x - range.radius) / cellSize);
-		unsigned int maxX = static_cast<unsigned int>((range.center.x + range.radius) / cellSize);
-		unsigned int minY = static_cast<unsigned int>((range.center.y - range.radius) / cellSize);
-		unsigned int maxY = static_cast<unsigned int>((range.center.y + range.radius) / cellSize);
-
-		minX = Max(minX, 0u);
-		maxX = Min(maxX, grid.GetColumns() - 1);
-		minY = Max(minY, 0u);
-		maxY = Min(maxY, grid.GetRows() - 1);
+		const unsigned int minX = GetCellIndex(range.center.x - range.radius, cellSize, grid.GetColumns());
+		const unsigned int maxX = GetCellIndex(range.center.x + range.radius, cellSize, grid.GetColumns());
+		const unsigned int minY = GetCellIndex(range.center.y - range.radius, cellSize, grid.GetRows());
+		const unsigned int maxY = GetCellIndex(range.center.y + range.radius, cellSize, grid.GetRows());
 
 		for (size_t y = minY; y <= maxY; ++y)
 		{
@@ -60,9 +67,9 @@ void AIWorld::Update()
 	mPartitionGrid.ClearCells();
 	for (const auto& entity : mEntityList)
 	{
-		const int columns = static_cast<int>(entity->position.x / mSettings.partitionGridSize);
-		const int row = static_cast<int>(entity->position.y / mSettings.partitionGridSize);
-		mPartitionGrid.GetCell(columns, row).push_back(entity);
+		const unsigned int column = GetCellIndex(entity->position.x, mSettings.partitionGridSize, mPartitionGrid.GetColumns());
+		const unsigned int row = GetCellIndex(entity->position.y, mSettings.partitionGridSize, mPartitionGrid.GetRows());
+		mPartitionGrid.GetCell(column, row).push_back(entity);
 	}
 }
 
@@ -139,13 +146,15 @@ void AIWorld::DebugDraw() const
 		SimpleDraw::AddScreenLine(wall.from, wall.to, Colors::Cyan);
 	}
 
-	for (size_t i = 0, size = mPartitionGrid.Size(); i < size; ++i)
+	const float cellSize = mSettings.partitionGridSize;
+	for (unsigned int row = 0; row < mPartitionGrid.GetRows(); ++row)
 	{
-		const float row = static_cast<float>(i % mPartitionGrid.GetRows());
-		const float col = static_cast<float>(i % mPartitionGrid.GetColumns());
-
-		Rect rectangule(col * size, row * size, (col + 1.0f) * size, (row + 1.0f) * size);
-		SimpleDraw::AddScreenRect(rectangule, Colors::DarkOrange);
+		for (unsigned int column = 0; column < mPartitionGrid.GetColumns(); ++column)
+		{
+			const float left = static_cast<float>(column) * cellSize;
+			const float top = static_cast<float>(row) * cellSize;
+			SimpleDraw::AddScreenRect({ left, top, left + cellSize, top + cellSize }, Colors::DarkOrange);
+		}
 	}
 
 	for (size_t i = 0, size = mPaths.size(); i < size; ++i)
@@ -163,9 +172,6 @@ uint32_t AIWorld::GetNextId()
 
 void AIWorld::WrapAround(Vector2& position) const
 {
-	const int width = static_cast<int>(mSettings.worldSize.x);
-	const int height = static_cast<int>(mSettings.worldSize.y);
-
-	position.x = static_cast<float>(((static_cast<int>(position.x) % width + width)) % width);
-	position.y = static_cast<float>(((static_cast<int>(position.y) % height + height)) % height);
+	position.x = WrapCoordinate(position.x, mSettings.worldSize.x);
+	position.y = WrapCoordinate(position.y, mSettings.worldSize.y);
 }
