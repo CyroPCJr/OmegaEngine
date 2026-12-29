@@ -164,4 +164,33 @@ namespace MathTest
 		ASSERT_EQ(inverseResult._43, -0.130023643f);
 		ASSERT_EQ(inverseResult._44, 0.209219858f);
 	}
+
+	TEST(EngineMathTest, IsContainedAABBChecksEveryAxis)
+	{
+		const AABB aabb{ { 1.0f, 2.0f, 3.0f }, { 1.0f, 2.0f, 3.0f } };
+
+		ASSERT_TRUE(IsContained(aabb.center, aabb));
+		ASSERT_TRUE(IsContained(aabb.Min(), aabb));
+		ASSERT_TRUE(IsContained(aabb.Max(), aabb));
+
+		ASSERT_FALSE(IsContained({ -0.5f, 2.0f, 3.0f }, aabb));
+		ASSERT_FALSE(IsContained({ 2.5f, 2.0f, 3.0f }, aabb));
+		ASSERT_FALSE(IsContained({ 1.0f, -0.5f, 3.0f }, aabb));
+		ASSERT_FALSE(IsContained({ 1.0f, 4.5f, 3.0f }, aabb));
+		ASSERT_FALSE(IsContained({ 1.0f, 2.0f, -0.5f }, aabb));
+		ASSERT_FALSE(IsContained({ 1.0f, 2.0f, 6.5f }, aabb));
+	}
+
+	TEST(EngineMathTest, IsContainedAABBAcceptsYAboveMaxZ)
+	{
+		const AABB aabb{ Vector3::Zero, { 1.0f, 5.0f, 1.0f } };
+		ASSERT_TRUE(IsContained({ 0.0f, 3.0f, 0.0f }, aabb));
+	}
+
+	TEST(EngineMathTest, IsContainedOBBRejectsPointBeyondZ)
+	{
+		const OBB obb{ Quaternion::Identity, Vector3::Zero, Vector3::One };
+		ASSERT_TRUE(IsContained({ 0.0f, 0.0f, 0.5f }, obb));
+		ASSERT_FALSE(IsContained({ 0.0f, 0.0f, 5.0f }, obb));
+	}
 }

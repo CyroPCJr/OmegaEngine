@@ -191,4 +191,34 @@ namespace MathTest
 		ASSERT_EQ(A._44, 2.f);
 	}
 
+	TEST(Matrix4Test, TransformScalesBeforeRotating)
+	{
+		constexpr float tolerance = 0.00001f;
+		const Vector3 translation{ 10.0f, 20.0f, 30.0f };
+		const Vector3 scale{ 2.0f, 3.0f, 4.0f };
+		const Quaternion rotation = Quaternion::RotationAxis({ 1.0f, 2.0f, 3.0f }, 0.75f);
+
+		const Matrix4 result = Matrix4::Transform(translation, rotation, scale);
+		const Matrix4 expected = Matrix4::Scaling(scale) * Matrix4::RotationQuaternion(rotation) * Matrix4::Translation(translation);
+
+		for (const Vector3& point : { Vector3::Zero, Vector3::XAxis, Vector3::YAxis, Vector3::ZAxis })
+		{
+			const Vector3 actualPoint = TransformCoord(point, result);
+			const Vector3 expectedPoint = TransformCoord(point, expected);
+			ASSERT_NEAR(actualPoint.x, expectedPoint.x, tolerance);
+			ASSERT_NEAR(actualPoint.y, expectedPoint.y, tolerance);
+			ASSERT_NEAR(actualPoint.z, expectedPoint.z, tolerance);
+		}
+	}
+
+	TEST(Matrix4Test, TransformKeepsUniformScaleWhenRotated)
+	{
+		constexpr float tolerance = 0.00001f;
+		const Quaternion rotation = Quaternion::RotationAxis(Vector3::ZAxis, Constants::HalfPi);
+		const Matrix4 result = Matrix4::Transform(Vector3::Zero, rotation, { 2.0f, 2.0f, 2.0f });
+
+		ASSERT_NEAR(Magnitude(TransformNormal(Vector3::XAxis, result)), 2.0f, tolerance);
+		ASSERT_NEAR(Magnitude(TransformNormal(Vector3::YAxis, result)), 2.0f, tolerance);
+		ASSERT_NEAR(Magnitude(TransformNormal(Vector3::ZAxis, result)), 2.0f, tolerance);
+	}
 }
