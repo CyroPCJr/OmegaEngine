@@ -89,12 +89,12 @@ Math::Matrix4 Camera::GetViewMatrix() const
 	const float dy = -Math::Dot(u, mPosition);
 	const float dz = -Math::Dot(l, mPosition);
 	return
-	{ { {
+	{
 		r.x, u.x, l.x, 0.0f,
 		r.y, u.y, l.y, 0.0f,
 		r.z, u.z, l.z, 0.0f,
 		dx,  dy,  dz,  1.0f
-	} } };
+	};
 }
 
 Math::Matrix4 Omega::Graphics::Camera::GetOrthoGraphiMatrix(float width, float height) const noexcept
@@ -104,12 +104,12 @@ Math::Matrix4 Omega::Graphics::Camera::GetOrthoGraphiMatrix(float width, float h
 	const float zf = mFarPlane;
 	const float zn = mNearPlane;
 	return
-	{ { {
+	{
 	    2.0f / w, 0.0f,   0.0f,         0.0f,
 		0.0f,     2.0f/h, 0.0f,         0.0f,
 		0.0f,     0.0f,   1.0f/(zf-zn), 0.0f,
 		0.0f,     0.0f,   zn/(zn-zf),   1.0f
-	} } };
+	};
 }
 
 Math::Matrix4 Camera::GetPerspectiveMatrix() const
@@ -129,10 +129,10 @@ Math::Matrix4 Camera::GetPerspectiveMatrix() const
 	const float zn = mNearPlane;
 	const float d = zf / (zf - zn);
 	return
-	{ { {
+	{
 		w,    0.0f, 0.0f,    0.0f,
 		0.0f, h,    0.0f,    0.0f,
 		0.0f, 0.0f, d,       1.0f,
 		0.0f, 0.0f, -zn * d, 0.0f
-	} } };
+	};
 }

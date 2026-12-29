@@ -73,12 +73,12 @@ namespace
 			const float w = static_cast<float>(system.GetBackBufferWidth());
 			const float h = static_cast<float>(system.GetBackBufferHeight());
 			Math::Matrix4 screenToNDC
-			{ { {
+			{
 				2.0f / w, 0.0f, 0.0f, 0.0f,
 				0.0f, -2.0f / h, 0.0f, 0.0f,
 				0.0f, 0.0f, 1.0f, 0.0f,
 				-1.0f, 1.0f, 0.0f, 1.0f
-			} } };
+			};
 			auto transposeNDC = Math::Transpose(screenToNDC); // moved to local variable
 			mConstantBuffer.Update(&transposeNDC);
 			mConstantBuffer.BindVS();

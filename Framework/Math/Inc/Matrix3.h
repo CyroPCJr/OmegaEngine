@@ -17,10 +17,20 @@ namespace Omega::Math
 			std::array<float, 9>v;
 		};
 
+		Matrix3() noexcept = default;
+		constexpr Matrix3(
+			float m11, float m12, float m13,
+			float m21, float m22, float m23,
+			float m31, float m32, float m33) noexcept
+			: _11(m11), _12(m12), _13(m13)
+			, _21(m21), _22(m22), _23(m23)
+			, _31(m31), _32(m32), _33(m33)
+		{}
+
 		const static Matrix3 Identity;
 		const static Matrix3 Zero;
 
-		constexpr static Matrix3 Translation(float x, float y) noexcept { return { { 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, x, y, 1.0f } }; }
+		constexpr static Matrix3 Translation(float x, float y) noexcept { return { 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, x, y, 1.0f }; }
 		constexpr static Matrix3 Translation(const Vector2& v) noexcept { return { 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, v.x, v.y, 1.0f }; }
 		static Matrix3 Rotation(float rad) noexcept
 		{
