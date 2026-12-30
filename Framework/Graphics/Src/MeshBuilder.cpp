@@ -157,9 +157,9 @@ MeshPX MeshBuilder::CreateCylinderPX(float radius, int rings, int slices)
 		mesh.vertices.emplace_back(VertexPX{ { 0.0f, (height * 0.5f), 0.0f }, j * uStep, 1.0f });
 	}
 
-	for (size_t i{ 0u }; i + 1 < static_cast<size_t>(rings) + 2; ++i)
+	for (uint32_t i{ 0u }; i + 1 < static_cast<uint32_t>(rings) + 2; ++i)
 	{
-		for (size_t j{ 0u }; j < static_cast<size_t>(slices); ++j)
+		for (uint32_t j{ 0u }; j < static_cast<uint32_t>(slices); ++j)
 		{
 			mesh.indices.push_back((j + 0u) + ((i + 0u) * (slices + 1u)));
 			mesh.indices.push_back((j + 0u) + ((i + 1u) * (slices + 1u)));
@@ -389,10 +389,10 @@ Mesh MeshBuilder::CreateSphere(float radius, int rings, int slices, bool isSpace
 		}
 	}
 	
-	size_t a, b, c, d;
-	for (size_t y{ 0u }; y < static_cast<size_t>(rings); ++y)
+	uint32_t a, b, c, d;
+	for (uint32_t y{ 0u }; y < static_cast<uint32_t>(rings); ++y)
 	{
-		for (size_t x{ 0u }; x <= static_cast<size_t>(slices); ++x)
+		for (uint32_t x{ 0u }; x <= static_cast<uint32_t>(slices); ++x)
 		{
 			a = (x % (slices + 1u));
 			b = ((x + 1u) % (slices + 1u));
@@ -463,10 +463,10 @@ Mesh MeshBuilder::CreatePlane(float size, uint32_t row, uint32_t column)
 void MeshBuilder::ComputeNormals(Mesh& mesh)
 {
 	std::vector<Math::Vector3> vecNormals{};
-	const size_t indiceSize = mesh.indices.size();
+	const uint32_t indiceSize = static_cast<uint32_t>(mesh.indices.size());
 	const size_t vertexSize = mesh.vertices.size();
 	vecNormals.resize(vertexSize);
-	for (size_t i = 0; i < indiceSize; i += 3)
+	for (uint32_t i = 0; i < indiceSize; i += 3)
 	{
 		uint32_t idx_0 = mesh.GetIndices(i + 0);
 		uint32_t idx_1 = mesh.GetIndices(i + 1);
