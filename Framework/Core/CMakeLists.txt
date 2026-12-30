@@ -15,13 +15,6 @@ add_library(OmegaCore STATIC
 )
 add_library(Omega::Core ALIAS OmegaCore)
 
-if(WIN32)
-	target_sources(OmegaCore PRIVATE
-		Src/DialogBoxUtil.cpp
-		Src/WindowMessageHandler.cpp
-	)
-endif()
-
 target_include_directories(OmegaCore
 	PUBLIC "${PROJECT_SOURCE_DIR}/Framework"
 	PRIVATE Inc

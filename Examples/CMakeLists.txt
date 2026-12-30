@@ -1,5 +1,4 @@
-# The examples that already run on macOS, Linux and Windows.
-# The others stay in the VGP* folders of the root until they are ported.
+# The examples of the engine. They run on macOS, Linux and Windows.
 
 # Adds an example, and a test that runs it for some frames to see if it opens, draws and closes without errors.
 function(omega_add_example name)

@@ -17,10 +17,6 @@
 
 // Plataform headers
 #include "Window.h"
-#if defined(_WIN32)
-#include "DialogBoxUtil.h"
-#include "WindowMessageHandler.h"
-#endif
 
 // Util headers
 #include "DebugUtil.h"
