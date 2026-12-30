@@ -13,7 +13,9 @@ namespace GraphicsTest
 	// Writes the animation to a file and reads it back.
 	Animation WriteAndRead(const Animation& animation)
 	{
-		const auto path = std::filesystem::temp_directory_path() / "OmegaAnimationIOTest.animset";
+		// CTest can run the tests at the same time, so each one has its own file.
+		const std::string testName = testing::UnitTest::GetInstance()->current_test_info()->name();
+		const auto path = std::filesystem::temp_directory_path() / ("OmegaAnimationIOTest" + testName + ".animset");
 
 		FILE* file = Core::FileOpen(path, "w");
 		EXPECT_NE(file, nullptr);
