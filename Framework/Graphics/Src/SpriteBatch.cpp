@@ -47,12 +47,12 @@ void SpriteBatch::Render()
 
 	const auto& graphics = GraphicsSystem::Get()->get();
 	const Matrix4 screenToNDC
-	{ { {
+	{
 		2.0f / static_cast<float>(graphics.GetBackBufferWidth()), 0.0f, 0.0f, 0.0f,
 		0.0f, -2.0f / static_cast<float>(graphics.GetBackBufferHeight()), 0.0f, 0.0f,
 		0.0f, 0.0f, 1.0f, 0.0f,
 		-1.0f, 1.0f, 0.0f, 1.0f
-	} } };
+	};
 	mTransformBuffer.Update(Transpose(screenToNDC));
 	mTransformBuffer.BindVS();
 	mVertexShader.Bind();

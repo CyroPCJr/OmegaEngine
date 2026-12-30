@@ -17,13 +17,13 @@ constexpr Vector3 Vector3::ZAxis{ 0.0f, 0.0f,1.0f };
 constexpr Matrix3 Matrix3::Identity{ 1.0f, 0.0f, 0.0f,
 								 0.0f, 1.0f, 0.0f,
 								 0.0f, 0.0f, 1.0f };
-constexpr Matrix3 Matrix3::Zero{ 0.0f };
+constexpr Matrix3 Matrix3::Zero{};
 
 constexpr Matrix4 Matrix4::Identity{ 1.0f, 0.0f, 0.0f, 0.0f,
 								 0.0f, 1.0f, 0.0f, 0.0f,
 								 0.0f, 0.0f, 1.0f, 0.0f,
 								 0.0f, 0.0f, 0.0f, 1.0f };
-constexpr Matrix4 Matrix4::Zero{ 0.0f };
+constexpr Matrix4 Matrix4::Zero{};
 
 constexpr Quaternion Quaternion::Zero{ 0.0f , 0.0f, 0.0f ,0.0f };
 constexpr Quaternion Quaternion::Identity{ 0.0f , 0.0f, 0.0f ,1.0f };
@@ -159,7 +159,7 @@ Quaternion Quaternion::RotationLook(const Vector3& direction, const Vector3& up)
 		orth.x,	orth.y, orth.z, 0.0f,
 		right.x, right.y, right.z, 0.0f,
 		forward.x, forward.y, forward.z, 0.0f,
-		0.0f, 0.0f
+		0.0f, 0.0f, 0.0f, 1.0f
 	};
 	return RotationMatrix(m);
 }

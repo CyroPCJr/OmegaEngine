@@ -221,4 +221,34 @@ namespace MathTest
 		ASSERT_NEAR(Magnitude(TransformNormal(Vector3::YAxis, result)), 2.0f, tolerance);
 		ASSERT_NEAR(Magnitude(TransformNormal(Vector3::ZAxis, result)), 2.0f, tolerance);
 	}
+
+	// Matrices are copied as raw bytes to the constant buffers of the shaders.
+	static_assert(sizeof(Matrix3) == 9 * sizeof(float) && std::is_trivially_copyable_v<Matrix3>);
+	static_assert(sizeof(Matrix4) == 16 * sizeof(float) && std::is_trivially_copyable_v<Matrix4>);
+	// A list with missing values must not compile.
+	static_assert(!std::is_constructible_v<Matrix3, float>);
+	static_assert(!std::is_constructible_v<Matrix4, float>);
+
+	TEST(Matrix4Test, ConstructorFillsRowByRow)
+	{
+		const Matrix3 matrix3{ 1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 7.f, 8.f, 9.f };
+		for (size_t i = 0; i < matrix3.v.size(); ++i)
+		{
+			ASSERT_EQ((&matrix3._11)[i], static_cast<float>(i + 1));
+		}
+
+		const Matrix4 matrix4{ 1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 7.f, 8.f, 9.f, 10.f, 11.f, 12.f, 13.f, 14.f, 15.f, 16.f };
+		for (size_t i = 0; i < matrix4.v.size(); ++i)
+		{
+			ASSERT_EQ((&matrix4._11)[i], static_cast<float>(i + 1));
+		}
+	}
+
+	TEST(Matrix4Test, EmptyBracesAreZero)
+	{
+		const Matrix4 empty{};
+		ASSERT_TRUE(empty == Matrix4::Zero);
+		ASSERT_EQ(empty._11, 0.f);
+		ASSERT_EQ(empty._44, 0.f);
+	}
 }
