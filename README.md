@@ -19,7 +19,7 @@ The purpose to build this project to understand better how engines works under t
 
 ## How to use it
 
-The engine builds with CMake, Ninja and Conan on macOS, Linux and Windows. The build covers `Core`, `Math`, `Input`, `Physics`, `AI`, `Graphics`, `OmegaEngine`, the `ModelImporter` tool, the examples of `VGP242`, `VGP330`, `VGP332` and `VGP334`, `GpuProof` and the unit tests. All of it draws with SDL GPU. The `FinalProject` of `VGP332` has not been ported, because it needs a library that is not in the repository.
+The engine builds with CMake, Ninja and Conan on macOS, Linux and Windows. The build covers `Core`, `Math`, `Input`, `Physics`, `AI`, `Graphics`, `OmegaEngine`, the `ModelImporter` tool, the examples of `VGP242`, `VGP330`, `VGP332` and `VGP334`, `GpuProof`, `TestGame` and the unit tests. All of it draws with SDL GPU. The `FinalProject` of `VGP332` has not been ported, because it needs a library that is not in the repository.
 
 The last version for Visual Studio and Direct3D 11 is on commit `4709ea1`.
 
