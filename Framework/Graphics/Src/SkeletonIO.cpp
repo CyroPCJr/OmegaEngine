@@ -14,12 +14,12 @@ namespace
 		fprintf(file, "%f %f %f %f\n", m._41, m._42, m._43, m._44);
 	}
 
-	void ReadMatrix(FILE* file, Matrix4& m)
+	bool ReadMatrix(FILE* file, Matrix4& m)
 	{
-		fscanf(file, "%f %f %f %f\n", &m._11, &m._12, &m._13, &m._14);
-		fscanf(file, "%f %f %f %f\n", &m._21, &m._22, &m._23, &m._24);
-		fscanf(file, "%f %f %f %f\n", &m._31, &m._32, &m._33, &m._34);
-		fscanf(file, "%f %f %f %f\n", &m._41, &m._42, &m._43, &m._44);
+		return fscanf(file, "%f %f %f %f\n", &m._11, &m._12, &m._13, &m._14) == 4
+			&& fscanf(file, "%f %f %f %f\n", &m._21, &m._22, &m._23, &m._24) == 4
+			&& fscanf(file, "%f %f %f %f\n", &m._31, &m._32, &m._33, &m._34) == 4
+			&& fscanf(file, "%f %f %f %f\n", &m._41, &m._42, &m._43, &m._44) == 4;
 	}
 
 }
@@ -43,28 +43,34 @@ void SkeletonIO::Write(FILE* file, const Skeleton& skeleton)
 	}
 }
 
-void SkeletonIO::Read(FILE* file, Skeleton& skeleton)
+bool SkeletonIO::Read(FILE* file, Skeleton& skeleton)
 {
-	//TODO: Test this function...
-	uint32_t skeletonCount = static_cast<uint32_t>(skeleton.bones.size());
-	for (size_t i = 0; i < skeletonCount; ++i)
+	uint32_t boneCount = 0;
+	if (fscanf(file, "BonesCount: %u\n", &boneCount) != 1) return false;
+	skeleton.bones.clear();
+	for (uint32_t i = 0; i < boneCount; ++i)
 	{
-		auto bone = std::make_unique<Bone>();
+		auto& bone = skeleton.bones.emplace_back(std::make_unique<Bone>());
 		char name[128]{};
-		fscanf(file, "%127s\n", name);
+		if (fscanf(file, "%127s\n", name) != 1) return false;
 		bone->name = name;
-		fscanf(file, "Index: %d\n", &bone->index);
-		fscanf(file, "Parent Index: %d\n", &bone->parentIndex);
-		ReadMatrix(file, bone->toParentTransform);
-		ReadMatrix(file, bone->offsetTransform);
+
 		uint32_t childCount = 0;
-		fscanf(file, "ChildCount: %d\n", &childCount);
+		if (fscanf(file, "Index: %d\n", &bone->index) != 1
+			|| fscanf(file, "Parent Index: %d\n", &bone->parentIndex) != 1
+			|| !ReadMatrix(file, bone->toParentTransform)
+			|| !ReadMatrix(file, bone->offsetTransform)
+			|| fscanf(file, "ChildCount: %u\n", &childCount) != 1)
+		{
+			return false;
+		}
+
 		for (uint32_t j = 0; j < childCount; ++j)
 		{
-			uint32_t idx = 0;
-			fscanf(file, "Child index: %d\n", &idx);
-			bone->childIndices.push_back(idx);
+			uint32_t childIndex = 0;
+			if (fscanf(file, "Child index: %u\n", &childIndex) != 1) return false;
+			bone->childIndices.push_back(childIndex);
 		}
-		skeleton.bones[i] = std::move(bone);
 	}
+	return true;
 }

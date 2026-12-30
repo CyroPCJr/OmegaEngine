@@ -492,6 +492,15 @@ namespace GraphicsTest
 		EXPECT_FALSE(vertexShader.Initialize("../../Assets/Shaders/Missing.fx", VertexPC::Format));
 		PixelShader pixelShader;
 		EXPECT_FALSE(pixelShader.Initialize("../../Assets/Shaders/DoTexturing.fx", "PSMissing"));
+
+		// A model that could not be loaded is empty, and the calls of a normal frame still work
+		Model model;
+		EXPECT_FALSE(model.Initialize("../../Assets/Models/Missing.model"));
+		EXPECT_TRUE(model.meshData.empty());
+		Animator animator;
+		animator.Initialize(model);
+		animator.Update(0.1f);
+		model.Draw();
 	}
 
 	TEST_F(GraphicsSystemTest, TextureManagerLoadsEachFileOnce)
@@ -938,7 +947,7 @@ namespace GraphicsTest
 	{
 		StandardEffect effect;
 		Model model;
-		model.Initialize("../../Assets/Models/Capoeira/Capoeira.model");
+		ASSERT_TRUE(model.Initialize("../../Assets/Models/Capoeira/Capoeira.model"));
 		ASSERT_FALSE(model.meshBuffers.empty());
 		ASSERT_FALSE(model.animationSet.clips.empty());
 		Animator animator;

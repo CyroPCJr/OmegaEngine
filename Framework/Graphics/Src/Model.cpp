@@ -5,11 +5,15 @@
 
 using namespace Omega::Graphics;
 
-void Model::Initialize(const std::filesystem::path& fileName)
+bool Model::Initialize(const std::filesystem::path& fileName)
 {
-	ModelLoader::LoadModel(fileName, *this);
-	ModelLoader::LoadSkeleton(fileName, skeleton);
-	ModelLoader::LoadAnimationSet(fileName, animationSet);
+	if (!ModelLoader::LoadModel(fileName, *this)
+		|| !ModelLoader::LoadSkeleton(fileName, skeleton)
+		|| !ModelLoader::LoadAnimationSet(fileName, animationSet))
+	{
+		static_cast<ModelData&>(*this) = {};
+		return false;
+	}
 
 	meshBuffers.resize(meshData.size());
 	for (size_t i = 0; i < meshData.size(); ++i)
@@ -25,6 +29,7 @@ void Model::Initialize(const std::filesystem::path& fileName)
 			diffuseMaps[i] = std::make_unique<Texture>(fileName.parent_path() / name);
 		}
 	}
+	return true;
 }
 
 void Model::Terminate()

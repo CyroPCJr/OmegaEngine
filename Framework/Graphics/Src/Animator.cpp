@@ -46,6 +46,7 @@ void Animator::SetTime(float time)
 
 void Animator::Update(float deltaTime)
 {
+	if (mClipIndex >= mModel->animationSet.clips.size()) return; // the model could not be loaded
 	auto& animationClip = mModel->animationSet.clips[mClipIndex];
 	mMaxDuration = animationClip->duration;
 

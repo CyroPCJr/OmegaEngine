@@ -14,9 +14,9 @@ namespace GraphicsTest
 	ModelData Load(const std::filesystem::path& fileName)
 	{
 		ModelData model;
-		ModelLoader::LoadModel(fileName, model);
-		ModelLoader::LoadSkeleton(fileName, model.skeleton);
-		ModelLoader::LoadAnimationSet(fileName, model.animationSet);
+		EXPECT_TRUE(ModelLoader::LoadModel(fileName, model));
+		EXPECT_TRUE(ModelLoader::LoadSkeleton(fileName, model.skeleton));
+		EXPECT_TRUE(ModelLoader::LoadAnimationSet(fileName, model.animationSet));
 		return model;
 	}
 

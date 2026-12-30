@@ -4,11 +4,13 @@
 
 namespace Omega::Graphics
 {
+	// Reads the files that ModelImporter writes. When a file is missing, incomplete or invalid,
+	// each function logs the reason, leaves its result empty and returns false.
 	class ModelLoader
 	{
 	public:
-		static void LoadModel(const std::filesystem::path& fileName, ModelData& model);
-		static void LoadSkeleton(const std::filesystem::path& fileName, Skeleton& skeleton);
-		static void LoadAnimationSet(const std::filesystem::path& fileName, AnimationSet& animationSet);
+		[[nodiscard]] static bool LoadModel(const std::filesystem::path& fileName, ModelData& model);
+		[[nodiscard]] static bool LoadSkeleton(const std::filesystem::path& fileName, Skeleton& skeleton);
+		[[nodiscard]] static bool LoadAnimationSet(const std::filesystem::path& fileName, AnimationSet& animationSet);
 	};
 }

@@ -11,7 +11,8 @@ namespace Omega::Graphics
 	class Model : public ModelData
 	{
 	public:
-		void Initialize(const std::filesystem::path& fileName);
+		// When a file cannot be read, the reason is logged and the model stays empty, so it draws nothing
+		bool Initialize(const std::filesystem::path& fileName);
 		void Terminate();
 
 		void Draw() const;

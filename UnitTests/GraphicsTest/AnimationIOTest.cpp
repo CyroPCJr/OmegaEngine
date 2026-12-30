@@ -27,7 +27,7 @@ namespace GraphicsTest
 		file = Core::FileOpen(path, "r");
 		EXPECT_NE(file, nullptr);
 		if (!file) return {};
-		AnimationIO::Read(file, result);
+		EXPECT_TRUE(AnimationIO::Read(file, result));
 		fclose(file);
 
 		std::filesystem::remove(path);

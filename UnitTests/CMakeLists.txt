@@ -68,6 +68,7 @@ add_executable(GraphicsTest
 	GraphicsTest/EasingTest.cpp
 	GraphicsTest/MeshBuilderTest.cpp
 	GraphicsTest/ModelImporterTest.cpp
+	GraphicsTest/ModelLoaderTest.cpp
 	GraphicsTest/ObjLoaderTest.cpp
 	GraphicsTest/SimpleDrawTest.cpp
 )
