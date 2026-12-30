@@ -19,7 +19,7 @@ void Cloth::Initialize(const Settings& settings)
 	physicsSettings.iterations = 1;
 	mPhysicsWorld.Initilize(physicsSettings);
 
-	mMeshPlane = MeshBuilder::CreatePlanePX(mSettings.width, mSettings.height);
+	mMeshPlane = MeshBuilder::CreatePlanePX(static_cast<int>(mSettings.width), static_cast<int>(mSettings.height));
 	mMeshBuffer.Initialize(mMeshPlane, true);
 
 	const std::filesystem::path doTexturingShaderPath = L"../../Assets/Shaders/DoTexturing.fx";

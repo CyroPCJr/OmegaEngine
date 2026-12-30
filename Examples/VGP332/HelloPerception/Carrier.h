@@ -25,7 +25,7 @@ namespace HelloPerception
 		void Render();
 
 		void SwitchBehaviour(const Behaviours& behaviours, bool active = true) const;
-		void SetSlowRadius(float radius) { mSlowRadius = radius; }
+		void SetSlowRadius(float slowRadius) { mSlowRadius = slowRadius; }
 
 		void SetDebugDraw(bool show) { mDebugShowDraw = show; }
 		bool IsDebugDraw() const { return mDebugShowDraw; }

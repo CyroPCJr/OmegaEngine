@@ -35,9 +35,9 @@ namespace
 		const unsigned int minY = GetCellIndex(range.center.y - range.radius, cellSize, grid.GetRows());
 		const unsigned int maxY = GetCellIndex(range.center.y + range.radius, cellSize, grid.GetRows());
 
-		for (size_t y = minY; y <= maxY; ++y)
+		for (unsigned int y = minY; y <= maxY; ++y)
 		{
-			for (size_t x = minX; x <= maxX; ++x)
+			for (unsigned int x = minX; x <= maxX; ++x)
 			{
 				auto& cell = grid.GetCell(x, y);
 				for (auto& element : cell)

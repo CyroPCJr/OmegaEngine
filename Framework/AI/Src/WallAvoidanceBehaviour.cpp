@@ -35,7 +35,7 @@ Vector2 WallAvoidanceBehaviour::WallAvoidance(const AI::Agent& agent, Vector2& d
 	{
 		Vector2 feeler = mFeelers[flr];
 		//run through each wall checking for any intersection points
-		for (int w = 0, total = wallList.size(); w < total; ++w)
+		for (int w = 0, total = static_cast<int>(wallList.size()); w < total; ++w)
 		{
 			if (Intersect(agent.position, feeler, wallList[w].from, wallList[w].to, distance, closestPoint))
 			{
