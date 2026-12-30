@@ -34,6 +34,5 @@ namespace Omega::Core::Meta
 		const CreateFunc mCreate;
 		const std::vector<MetaField> mFields;
 		const MetaClass* mParent;
-		const int mPadding{ 0 };
 	};
 }

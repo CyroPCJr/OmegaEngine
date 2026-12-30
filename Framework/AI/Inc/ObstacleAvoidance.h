@@ -10,7 +10,7 @@ namespace Omega::AI
 		virtual ~ObstacleAvoidance() = default;
 
 		Omega::Math::Vector2 Calculate(Agent& agent) override;
-		void ShowDebugDraw(const Agent& agent);
+		void ShowDebugDraw(const Agent& agent) override;
 	private:
 
 		float boxExtention = 85.0f;

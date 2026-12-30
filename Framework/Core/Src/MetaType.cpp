@@ -8,10 +8,10 @@
 using namespace Omega::Core::Meta;
 
 MetaType::MetaType(Category category, std::string_view name, size_t size, DeserializeFunc deserialize) noexcept
-	: mCategory(category)
+	: mDeserialize(std::move(deserialize))
 	, mName(name)
+	, mCategory(category)
 	, mSize(size)
-	, mDeserialize(std::move(deserialize))
 {}
 
 const MetaClass* MetaType::AsMetaClass() const

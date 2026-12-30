@@ -22,7 +22,6 @@ namespace Omega::Core::Meta
 
 	private:
 		const MetaType* const mElementType;
-		int mPadding{};
 	};
 
 }

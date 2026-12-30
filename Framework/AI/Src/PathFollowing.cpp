@@ -4,8 +4,8 @@
 using namespace Omega::AI;
 using namespace Omega::Math;
 
-PathFollowing::PathFollowing(unsigned int numWayPoints) noexcept:
-	mNumWaypoints(numWayPoints), mCurrentWaypoint(mWayPoints.begin())
+PathFollowing::PathFollowing([[maybe_unused]] unsigned int numWayPoints) noexcept:
+	mCurrentWaypoint(mWayPoints.begin())
 {}
 
 Vector2& PathFollowing::CurrentWayPoint() const

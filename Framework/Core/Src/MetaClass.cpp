@@ -12,9 +12,9 @@ MetaClass::MetaClass(std::string_view name,
 	std::vector<MetaField> fields,
 	CreateFunc create) noexcept
 	: MetaType(MetaType::Category::Class, name, size)
-	, mParent(parent)
-	, mFields(std::move(fields))
 	, mCreate(std::move(create))
+	, mFields(std::move(fields))
+	, mParent(parent)
 {
 }
 
