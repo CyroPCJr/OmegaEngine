@@ -15,6 +15,9 @@ namespace Omega::Graphics::SimpleDraw
 	void InitializeBuffers(uint32_t maxVertexCount = 100'000);
 	void TerminateBuffers();
 	void ClearBuffers();
+	// Call it once a frame. It clears the buffers if nothing cleared them since the last call, so a state that never
+	// draws does not fill them. Otherwise, what was added after the drawing stays for the next frame.
+	void ClearUndrawnBuffers();
 	std::span<const VertexPC> GetLineVertices();
 	std::span<const VertexPC> GetFaceVertices();
 	std::span<const VertexPC> GetScreenLineVertices();

@@ -54,6 +54,19 @@ namespace GraphicsTest
 		EXPECT_EQ(SimpleDraw::GetFaceVertices().size(), 3000u);
 	}
 
+	TEST_F(SimpleDrawTest, LinesAddedAfterDrawingStayForTheNextFrame)
+	{
+		SimpleDraw::AddLine(Vector3::Zero, Vector3::XAxis, Colors::Red);
+		SimpleDraw::ClearBuffers(); // as Render does
+		SimpleDraw::AddLine(Vector3::Zero, Vector3::YAxis, Colors::Red);
+		SimpleDraw::ClearUndrawnBuffers();
+		EXPECT_EQ(SimpleDraw::GetLineVertices().size(), 2u);
+
+		// In this frame, nothing draws them
+		SimpleDraw::ClearUndrawnBuffers();
+		EXPECT_TRUE(SimpleDraw::GetLineVertices().empty());
+	}
+
 	TEST_F(SimpleDrawTest, FilledCylinderIsClosed)
 	{
 		for (const Vector3& direction : { Vector3::XAxis, Vector3::YAxis, -Vector3::YAxis, Vector3{ 1.0f, 2.0f, 3.0f } })
