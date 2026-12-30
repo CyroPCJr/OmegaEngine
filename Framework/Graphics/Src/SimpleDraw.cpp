@@ -42,6 +42,16 @@ namespace Omega::Graphics
 			mFillVertexCount = 0;
 			mVertexCount = 0;
 			m2DVertexCount = 0;
+			mCleared = true;
+		}
+
+		void ClearUndrawn()
+		{
+			if (!mCleared)
+			{
+				Clear();
+			}
+			mCleared = false;
 		}
 
 		std::span<const VertexPC> GetLines() const { return { mLineVertices.get(), mVertexCount }; }
@@ -513,6 +523,7 @@ namespace Omega::Graphics
 		uint32_t mVertexCount{ 0u };
 		uint32_t m2DVertexCount{ 0u };
 		uint32_t mMaxVertexCount{ 0u };
+		bool mCleared = false; // since the last ClearUndrawn
 		uint32_t mFillVertexCount{ 0u };
 	};
 
@@ -651,6 +662,11 @@ void SimpleDraw::AddScreenCircle(float centerX, float centerY, float radius, con
 void SimpleDraw::ClearBuffers()
 {
 	sInstance->Clear();
+}
+
+void SimpleDraw::ClearUndrawnBuffers()
+{
+	sInstance->ClearUndrawn();
 }
 
 std::span<const VertexPC> SimpleDraw::GetLineVertices()

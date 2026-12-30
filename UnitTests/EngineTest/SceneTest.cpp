@@ -10,28 +10,31 @@ using namespace Omega::Math;
 
 namespace EngineTest
 {
-	// Draws with the whole App, and leaves the pixels of the first frame in sPixels
+	struct Scene
+	{
+		std::function<void()> initialize;
+		std::function<void()> render;
+		std::function<void()> terminate;
+		std::function<void()> debugUI = [] {};
+	};
+
+	// Draws with the whole App, and leaves the pixels of the second frame in sPixels.
+	// The lines that DebugUI adds are only there from the second frame on.
 	class SceneState : public AppState
 	{
 	public:
-		struct Scene
-		{
-			std::function<void()> initialize;
-			std::function<void()> render;
-			std::function<void()> terminate;
-		};
-
 		void Initialize() override { sScene.initialize(); }
 		void Terminate() override { sScene.terminate(); }
 		void Update([[maybe_unused]] float deltaTime) override
 		{
-			if (sFrames++ > 0)
+			if (sFrames++ > 1)
 			{
 				sPixels = GraphicsSystem::Get()->get().ReadBackBuffer();
 				MainApp().Quit();
 			}
 		}
 		void Render() override { sScene.render(); }
+		void DebugUI() override { sScene.debugUI(); }
 
 		static inline Scene sScene;
 		static inline std::vector<uint32_t> sPixels;
@@ -45,7 +48,7 @@ namespace EngineTest
 		static constexpr uint32_t HEIGHT = 240;
 		static constexpr uint32_t BLACK = 0xff000000u;
 
-		void DrawScene(SceneState::Scene scene)
+		void DrawScene(Scene scene)
 		{
 			SceneState::sScene = std::move(scene);
 			SceneState::sPixels.clear();
@@ -137,6 +140,19 @@ namespace EngineTest
 		if (IsSkipped()) return;
 		EXPECT_GT(GetFilledPart(0, HEIGHT), 0.05);
 		EXPECT_LT(GetFilledPart(0, HEIGHT), 0.5);
+	}
+
+	TEST_F(SceneTest, LinesFromDebugUIAreDrawn)
+	{
+		mCamera.SetPosition({ 0.0f, 0.0f, -5.0f });
+		ASSERT_NO_FATAL_FAILURE(DrawScene({
+			[] {},
+			[&] { SimpleDraw::Render(mCamera); },
+			[] {},
+			[] { SimpleDraw::AddAABB({ Vector3::Zero, Vector3::One }, Colors::LightGreen); }
+		}));
+		if (IsSkipped()) return;
+		EXPECT_GT(GetFilledPart(0, HEIGHT), 0.0);
 	}
 
 	TEST_F(SceneTest, ClothHangsFromItsStartPosition)
