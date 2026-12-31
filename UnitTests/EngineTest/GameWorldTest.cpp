@@ -8,6 +8,23 @@ using namespace Omega::Math;
 
 namespace EngineTest
 {
+	class CounterService final : public Service
+	{
+	public:
+		META_DERIVED_DECLARE
+
+		void Update(float) override { ++updates; }
+
+		int updates = 0;
+	};
+}
+
+META_DERIVED_BEGIN(EngineTest::CounterService, Service)
+META_NO_FIELD
+META_CLASS_END
+
+namespace EngineTest
+{
 	class GameWorldTest : public ::testing::Test
 	{
 	protected:
@@ -95,5 +112,40 @@ namespace EngineTest
 		EXPECT_EQ(&cameras->GetActiveCamera(), camera);
 		EXPECT_EQ(cameras->FindCamera("Missing"), nullptr);
 		world.Terminate();
+	}
+
+	TEST_F(GameWorldTest, FindsEachServiceByItsType)
+	{
+		GameWorld world;
+		auto* cameras = world.AddService<CameraService>();
+		EXPECT_EQ(world.GetService<CounterService>(), nullptr);
+		auto* counter = world.AddService<CounterService>();
+		world.Initialize(1);
+
+		EXPECT_EQ(world.GetService<CameraService>(), cameras);
+		ASSERT_EQ(world.GetService<CounterService>(), counter);
+		world.GetService<CounterService>()->updates = 10;
+		world.Update(0.1f);
+		EXPECT_EQ(counter->updates, 11);
+		world.Terminate();
+	}
+
+	TEST(GameObjectTest, AddsComponentsByTheirType)
+	{
+		GameObject gameObject;
+		auto* transform = gameObject.AddComponent<TransformComponent>();
+		auto* collider = gameObject.AddComponent<ColliderComponent>();
+		ASSERT_NE(transform, nullptr);
+		ASSERT_NE(collider, nullptr);
+		EXPECT_EQ(gameObject.GetComponent<TransformComponent>(), transform);
+		EXPECT_EQ(gameObject.GetComponent<ColliderComponent>(), collider);
+		EXPECT_EQ(&transform->GetOwner(), &gameObject);
+
+		transform->position = { 5.0f, 0.0f, 0.0f };
+		collider->center = { 0.0f, 1.0f, 0.0f };
+		gameObject.Initialize();
+		EXPECT_FLOAT_EQ(collider->GetAABB().center.x, 5.0f);
+		EXPECT_FLOAT_EQ(collider->GetAABB().center.y, 1.0f);
+		gameObject.Terminate();
 	}
 }

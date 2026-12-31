@@ -40,19 +40,10 @@ namespace Omega
 		}
 
 		template <class ServiceType>
-		const ServiceType& GetService()
+		ServiceType* GetService()
 		{
 			auto constMe = static_cast<const GameWorld*>(this);
-			return const_cast<ServiceType*>(constMe->GetComponent<ServiceType>());
-		}
-
-
-		template <class ServiceType>
-		ServiceType* GetComponent()
-		{
-			// HACK - assume the first service is the service we want
-			auto iter = mServices.begin();
-			return static_cast<ServiceType*>(iter->get());
+			return const_cast<ServiceType*>(constMe->GetService<ServiceType>());
 		}
 
 		void Create(std::initializer_list<std::filesystem::path> listTemplateFiles, std::string_view name);
