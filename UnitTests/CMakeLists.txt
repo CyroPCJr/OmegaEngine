@@ -34,6 +34,7 @@ add_executable(AITest
 	AITest/AgentTest.cpp
 	AITest/DecisionTest.cpp
 	AITest/PathfindingTest.cpp
+	AITest/PerceptionTest.cpp
 )
 target_link_libraries(AITest PRIVATE Omega::AI GTest::gtest)
 

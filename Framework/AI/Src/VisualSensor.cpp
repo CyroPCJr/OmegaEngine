@@ -29,7 +29,7 @@ void VisualSensor::Update(Agent& agent, MemoryRecords& memory, [[maybe_unused]] 
 			continue;
 		}
 
-		MemoryRecord& record = FindOrCreate(memory, neighbor->GetTypeId());
+		MemoryRecord& record = FindOrCreate(memory, neighbor->GetUniqueId());
 		record.properties["lastSeenPosition"/*Any property to save specific*/] = neighbor->position; // Save vector2 for wher the entity was
 		record.lastRecordedTime = TimeUtil::GetTime();
 	}

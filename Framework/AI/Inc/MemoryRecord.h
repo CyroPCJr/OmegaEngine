@@ -23,5 +23,5 @@ namespace Omega::AI
 	};
 
 	using MemoryRecords = std::list<MemoryRecord>;
-	MemoryRecord& FindOrCreate(MemoryRecords& records, uint32_t uniqueID); // Work with this function later
+	MemoryRecord& FindOrCreate(MemoryRecords& records, uint64_t uniqueId);
 }
