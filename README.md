@@ -115,6 +115,7 @@ Open the folder and install the recommended extensions. Run the task `Conan: ins
   * `Block Allocator`: Store and release a certain chunk of memory of objects avoiding memory fragmentation. 
   * `Typed Allocator`: Custom Class types that can used whitin block allocator.
   * `Handle`: Handle Pool that manages accessibility and checks the validation of Handles.
+* Implemented the `LOG` macro, which works in Debug and Release. `OpenLogFile`, or `logFile` in `AppConfig`, also writes the log to a file.
 * Implemented Meta System witch is usefull to retrieve objects information in run time: Including support : `ARRAY`, `POINTER`, `CLASS`, `FIELD`
 
 #### Graphics

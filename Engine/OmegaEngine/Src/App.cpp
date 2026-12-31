@@ -22,19 +22,24 @@ void App::ChangeState(std::string_view name)
 
 void App::Run(const AppConfig& appConfig)
 {
-	LOG("App -- Running ...");
-
-	LOG("App -- Registering meta types ...");
-	Core::StaticMetaRegister();
-	Math::StaticMetaRegister();
-	Omega::StaticMetaRegister();
-
 	// The paths of the assets start two levels above the executable, wherever it was called from
 	if (const char* basePath = SDL_GetBasePath())
 	{
 		std::error_code error;
 		std::filesystem::current_path(reinterpret_cast<const char8_t*>(basePath), error);
 	}
+
+	if (!appConfig.logFile.empty() && !OpenLogFile(appConfig.logFile))
+	{
+		LOG("App -- Failed to open the log file %s", appConfig.logFile.string().c_str());
+	}
+
+	LOG("App -- Running ...");
+
+	LOG("App -- Registering meta types ...");
+	Core::StaticMetaRegister();
+	Math::StaticMetaRegister();
+	Omega::StaticMetaRegister();
 
 	// Setup our application window
 	if (!mWindow.Initialize(appConfig.appName, appConfig.windowWidth, appConfig.windowHeight))

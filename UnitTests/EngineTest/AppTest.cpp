@@ -3,7 +3,10 @@
 #include <SDL3/SDL.h>
 
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <functional>
+#include <iterator>
 
 using namespace Omega;
 
@@ -88,5 +91,27 @@ namespace EngineTest
 		// The key arrives in the second frame and quits before the third
 		ASSERT_EQ(CountingState::sUpdated, 2);
 		ASSERT_EQ(CountingState::sTerminated, 1);
+	}
+	TEST(AppTest, WritesTheLogFile)
+	{
+		CountingState::Reset([]
+		{
+			SDL_Event event{};
+			event.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+			SDL_PushEvent(&event);
+		});
+
+		const auto path = std::filesystem::temp_directory_path() / "OmegaAppTest.log";
+		App app;
+		app.AddState<CountingState>("Counting");
+		app.Run({ .appName = "AppTest", .windowWidth = 320u, .windowHeight = 240u, .logFile = path });
+		Core::CloseLogFile();
+
+		std::ifstream file(path);
+		const std::string content{ std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };
+		file.close();
+		std::filesystem::remove(path);
+		// The app writes this before it needs a GPU
+		EXPECT_NE(content.find("App -- Running"), std::string::npos) << content;
 	}
 }
