@@ -7,6 +7,7 @@ set(DISCOVERY DISCOVERY_TIMEOUT 60)
 add_executable(CoreTest
 	TestMain.cpp
 	CoreTest/BlockAllocatorTest.cpp
+	CoreTest/DebugUtilTest.cpp
 	CoreTest/HandleTest.cpp
 	CoreTest/MetaTest.cpp
 	CoreTest/TypedAllocatorTest.cpp

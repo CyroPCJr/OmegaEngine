@@ -10,6 +10,7 @@ namespace Omega
 		uint32_t windowWidth = 1280u;
 		uint32_t windowHeight = 720u;
 		bool showFps = false; // in the top left corner
+		std::filesystem::path logFile{}; // also write the log here, from the folder of the executable. Empty for no file
 	};
 
 	class App final
