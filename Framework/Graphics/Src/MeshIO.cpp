@@ -3,22 +3,40 @@
 
 using namespace Omega::Graphics;
 
+namespace
+{
+	// The number of items, and then their bytes
+	template<class T>
+	void WriteBinary(FILE* file, const std::vector<T>& items)
+	{
+		const auto count = static_cast<uint32_t>(items.size());
+		fwrite(&count, sizeof(count), 1, file);
+		fwrite(items.data(), sizeof(T), items.size(), file);
+	}
+
+	template<class T>
+	bool ReadBinary(FILE* file, std::vector<T>& items)
+	{
+		uint32_t count = 0;
+		if (fread(&count, sizeof(count), 1, file) != 1) return false;
+		items.clear();
+		// One by one, so a wrong count cannot ask for all the memory
+		for (uint32_t i = 0; i < count; ++i)
+		{
+			T item;
+			if (fread(&item, sizeof(T), 1, file) != 1) return false;
+			items.push_back(item);
+		}
+		return true;
+	}
+}
+
 void MeshIO::Write(FILE* file, const SkinnedMesh& mesh, bool binary)
 {
-	if (binary) //TODO: Testing area
+	if (binary)
 	{
-		// to write in binary
-		for (auto& vertex : mesh.vertices)
-		{
-			fwrite(&vertex, sizeof(Vertex), 1, file);
-		}
-
-		for (uint32_t i = 0; i < mesh.indices.size(); i += 3)
-		{
-			fwrite(&i + 0, sizeof(uint32_t), 1, file);
-			fwrite(&i + 1, sizeof(uint32_t), 1, file);
-			fwrite(&i + 2, sizeof(uint32_t), 1, file);
-		}
+		WriteBinary(file, mesh.vertices);
+		WriteBinary(file, mesh.indices);
 	}
 	else
 	{
@@ -50,6 +68,13 @@ void MeshIO::Write(FILE* file, const SkinnedMesh& mesh, bool binary)
 
 bool MeshIO::Read(FILE* file, SkinnedMesh& mesh, bool binary)
 {
+	if (binary)
+	{
+		return ReadBinary(file, mesh.vertices) && ReadBinary(file, mesh.indices)
+			&& mesh.indices.size() % 3 == 0
+			&& std::ranges::all_of(mesh.indices, [&](uint32_t index) { return index < mesh.vertices.size(); });
+	}
+
 	// The vectors grow while there is data, so a wrong count cannot ask for all the memory
 	uint32_t numVertices = 0;
 	if (fscanf(file, "VerticesCount: %u\n", &numVertices) != 1) return false;
@@ -57,11 +82,7 @@ bool MeshIO::Read(FILE* file, SkinnedMesh& mesh, bool binary)
 	for (uint32_t i = 0; i < numVertices; ++i)
 	{
 		BoneVertex v;
-		if (binary) //TODO: Testing area
-		{
-			if (fread(&v, sizeof(Vertex), 1, file) != 1) return false;
-		}
-		else if (fscanf(file, "%f %f %f %f %f %f %f %f %f %f %f %d %d %d %d %f %f %f %f\n",
+		if (fscanf(file, "%f %f %f %f %f %f %f %f %f %f %f %d %d %d %d %f %f %f %f\n",
 			&v.position.x, &v.position.y, &v.position.z,
 			&v.normal.x, &v.normal.y, &v.normal.z,
 			&v.tangent.x, &v.tangent.y, &v.tangent.z,
@@ -80,11 +101,7 @@ bool MeshIO::Read(FILE* file, SkinnedMesh& mesh, bool binary)
 	for (uint32_t i = 0; i < numIndices; i += 3)
 	{
 		std::array<uint32_t, 3> triangle{};
-		if (binary)
-		{
-			if (fread(triangle.data(), sizeof(uint32_t), 3, file) != 3) return false;
-		}
-		else if (fscanf(file, "%u %u %u\n", &triangle[0], &triangle[1], &triangle[2]) != 3)
+		if (fscanf(file, "%u %u %u\n", &triangle[0], &triangle[1], &triangle[2]) != 3)
 		{
 			return false;
 		}
