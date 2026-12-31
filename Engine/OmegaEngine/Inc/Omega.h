@@ -12,10 +12,12 @@
 
 // Component heardes
 #include "ColliderComponent.h"
+#include "RigidBodyComponent.h"
 #include "TransformComponent.h"
 
 // Service headers
 #include "CameraService.h"
+#include "PhysicsService.h"
 
 // Terrain headers
 #include "Terrain.h"

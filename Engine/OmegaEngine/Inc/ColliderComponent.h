@@ -4,8 +4,6 @@
 
 namespace Omega
 {
-	class TransformComponent;
-
 	class ColliderComponent final : public Component
 	{
 	public:
@@ -29,7 +27,6 @@ namespace Omega
 		Math::Vector3 center = Math::Vector3::Zero;
 		Math::Vector3 extend = Math::Vector3::One; // half of the size
 	private:
-		const TransformComponent* mTransformComponent = nullptr;
 		bool mIsDebugActivated = false;
 	};
 }

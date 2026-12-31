@@ -6,6 +6,7 @@
 
 // Components
 #include "ColliderComponent.h"
+#include "RigidBodyComponent.h"
 #include "TransformComponent.h"
 
 using namespace Omega;
@@ -19,5 +20,6 @@ void Omega::StaticMetaRegister()
 	META_REGISTER(GameObject);
 
 	META_REGISTER(ColliderComponent);
+	META_REGISTER(RigidBodyComponent);
 	META_REGISTER(TransformComponent);
 }
