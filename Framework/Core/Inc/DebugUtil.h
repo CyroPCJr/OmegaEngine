@@ -20,8 +20,13 @@ namespace Omega::Core
 	extern DebugLogEvent OnDebugLog;
 
 	// Writes to the debugger output on Windows and to stderr on the other platforms,
-	// then notifies OnDebugLog. Prefer the LOG macro, which is removed from release builds.
+	// then notifies OnDebugLog. Prefer the LOG macro, which adds the time and the end of the line.
 	void DebugLog(const char* format, ...) OMEGA_PRINTF_FORMAT(1, 2);
+
+	// Also writes the next messages to a file, until CloseLogFile. On Windows, this is how to read the log without a
+	// debugger. Replaces the content of the file, and returns false if it cannot be written.
+	bool OpenLogFile(const std::filesystem::path& path);
+	void CloseLogFile();
 }
 
 // Expanded in place, so the debugger stops on the line of the failed assert
@@ -36,12 +41,13 @@ namespace Omega::Core
 #define BEGIN_MACRO do {
 #define END_MACRO } while (false)
 
-#if defined(_DEBUG)
+// Works in debug and release builds, so do not use it for something that happens every frame
 #define LOG(format, ...)\
 	BEGIN_MACRO\
 		Omega::Core::DebugLog("[%.3f]: " format "\n", Omega::Core::TimeUtil::GetTime() __VA_OPT__(,) __VA_ARGS__);\
 	END_MACRO
 
+#if defined(_DEBUG)
 #define OMEGAASSERT(condition, format, ...)\
 	BEGIN_MACRO\
 		if (!(condition))\
@@ -51,7 +57,6 @@ namespace Omega::Core
 		}\
 	END_MACRO
 #else
-#define LOG(format, ...)
 #define OMEGAASSERT(condition, format, ...) do { (void)(sizeof(condition)); } while (false)
 #endif
 
