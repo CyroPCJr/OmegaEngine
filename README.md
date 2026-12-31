@@ -19,9 +19,9 @@ The purpose to build this project to understand better how engines works under t
 
 ## How to use it
 
-The engine is being ported from Visual Studio to CMake, Ninja and Conan. For now, the CMake build covers `Core`, `Math`, `Input`, `Physics`, `AI`, `Graphics`, `OmegaEngine`, the `ModelImporter` tool, the examples of `VGP242`, `VGP330`, `VGP332` and `VGP334`, `GpuProof` and the unit tests. All of it draws with SDL GPU, without Direct3D 11. The `FinalProject` of `VGP332` has not been ported, because it needs a library that is not in the repository.
+The engine builds with CMake, Ninja and Conan on macOS, Linux and Windows. The build covers `Core`, `Math`, `Input`, `Physics`, `AI`, `Graphics`, `OmegaEngine`, the `ModelImporter` tool, the examples of `VGP242`, `VGP330`, `VGP332` and `VGP334`, `GpuProof`, `TestGame` and the unit tests. All of it draws with SDL GPU. The `FinalProject` of `VGP332` has not been ported, because it needs a library that is not in the repository.
 
-`Omega.sln` stays in the repository for reference only. It no longer builds on this branch. The last version for Visual Studio is on commit `4709ea1`.
+The last version for Visual Studio and Direct3D 11 is on commit `4709ea1`.
 
 ### Prerequisites
 
@@ -59,9 +59,9 @@ bin/Debug/01_HelloWindow
 
 It opens a black window. Close it or press Esc to quit.
 
-`bin/Debug/GpuProof` draws a triangle, a textured cube, an animated model, a sprite and a text with [SDL GPU](https://wiki.libsdl.org/SDL3/CategoryGPU), the graphics API that replaced DirectX 11 in the engine. It uses Metal on macOS, Vulkan on Linux, and Direct3D 12 or Vulkan on Windows. The FPS counter in the top left corner is `DebugUI::ShowFps`, which any program that uses `DebugUI` can call.
+`bin/Debug/GpuProof` draws a triangle, a textured cube, an animated model, a sprite and a text with [SDL GPU](https://wiki.libsdl.org/SDL3/CategoryGPU), the graphics API of the engine. It uses Metal on macOS, Vulkan on Linux, and Direct3D 12 or Vulkan on Windows. The FPS counter in the top left corner is `DebugUI::ShowFps`, which any program that uses `DebugUI` can call.
 
-Each ported example also runs for a few frames as a test, with the variable `OMEGA_EXIT_AFTER_FRAMES`. The ported examples are in `Examples`, and the others stay in the `VGP*` folders until they are ported. To build only the engine, configure with `-DOMEGA_BUILD_EXAMPLES=OFF`.
+Each example also runs for a few frames as a test, with the variable `OMEGA_EXIT_AFTER_FRAMES`. The examples are in `Examples`. To build only the engine, configure with `-DOMEGA_BUILD_EXAMPLES=OFF`.
 
 ### Shaders
 
@@ -102,7 +102,7 @@ Open the folder and install the recommended extensions. Run the task `Conan: ins
   * Hide
 
 #### Core
-* Implemented windows initialzaion using Win32 API.
+* Implemented window initialization using SDL.
 * Implemented Memory management:
   * `Block Allocator`: Store and release a certain chunk of memory of objects avoiding memory fragmentation. 
   * `Typed Allocator`: Custom Class types that can used whitin block allocator.
@@ -121,7 +121,7 @@ Open the folder and install the recommended extensions. Run the task `Conan: ins
   * Implemented `VertexTypes` to cache information from `MeshBuilder`.
   * Implemented `SimpleDraw` using for visual debuging.
 * Renderer:
-  * Implemented `TexturesManager` to load, assign and render the textures using Direct3D as render pipeline.
+  * Implemented `TexturesManager` to load, assign and render the textures using SDL GPU as render pipeline.
   * Implemente `SpriteRendererManager` support to draw fonts and load 2D textures with position and scale.
 
 #### Math
@@ -140,9 +140,11 @@ Open the folder and install the recommended extensions. Run the task `Conan: ins
 
 * [Assimp](https://github.com/assimp/assimp) used to import 3D models
 * [Dear ImGui](https://github.com/ocornut/imgui) used for Debug UI
-* [DirectXTK](https://github.com/microsoft/DirectXTK) DirectX Tool Kit for DirectX 11
-* [FW1FontWrapper](https://github.com/gamelaster/FW1FontWrapper) used to render Fonts using Direct3D 11
 * [RapidJson](https://github.com/Tencent/rapidjson/) used to serialize and deserilize Json files
+* [SDL](https://github.com/libsdl-org/SDL) used for the window, input and graphics
+* [stb](https://github.com/nothings/stb) used to load images and render fonts
+
+Conan downloads them. The versions are in `conanfile.py`.
 
 ---
 

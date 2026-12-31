@@ -4,6 +4,12 @@
 #include <cstdarg>
 #include <cstdio>
 
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <Windows.h>
+#endif
+
 Omega::Core::DebugLogEvent Omega::Core::OnDebugLog;
 
 namespace
