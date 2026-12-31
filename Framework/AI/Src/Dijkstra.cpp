@@ -5,7 +5,7 @@ using namespace Omega::AI;
 
 void Dijkstras::Reset(const Graph& graph)
 {
-	openList.clear();
+	openList.Clear();
 	closedList.clear();
 	g.clear();
 	parent.clear();
@@ -26,16 +26,20 @@ Path Dijkstras::Search(const Graph& graph, const Coord& start, const Coord& end,
 	Reset(graph);
 
 	//-  Add start to the open list;
-	openList.push_back(start);
+	openList.Push(start, 0.0f);
 	opened[graph.GetIndex(start)] = true;
 
 	//- Keep searching until we are done;
 	bool found = false;
-	while (!found && !openList.empty())
+	while (!found && !openList.IsEmpty())
 	{
 		//- Pick the next node from the open list;
-		Coord current = openList.front();
-		openList.pop_front();
+		const Coord current = openList.Pop();
+		const int currentIndex = graph.GetIndex(current);
+		if (closed[currentIndex])
+		{
+			continue; // an old entry of a node that got cheaper
+		}
 		//- If node is end, we are done;
 		if (current == end)
 		{
@@ -56,56 +60,24 @@ Path Dijkstras::Search(const Graph& graph, const Coord& start, const Coord& end,
 						continue;
 					}
 
-					const float cost = g[graph.GetIndex(current)] + getCost(current, neighbor);
-					if (!opened[neighborIndex])
+					const float cost = g[currentIndex] + getCost(current, neighbor);
+					if (opened[neighborIndex] && cost >= g[neighborIndex])
 					{
-						openList.push_back(neighbor);
-						opened[neighborIndex] = true;
-						parent[neighborIndex] = current;
-						g[neighborIndex] = cost;
-						// Wrong! Cannot just add to back
-						//openList.push_back(neighbor);
+						continue;
+					}
 
-						// for ()
-						// check if cost < g[i]
-						// insert
-						auto it = openList.begin();
-						for (auto itEnd = openList.end(); it != itEnd; ++it)
-						{
-							int index = graph.GetIndex({ it->x, it->y });
-							if (cost < g[index])
-							{
-								break;
-							}
-						}
-						openList.insert(it, neighbor);
-					}
-					else if (cost < g[neighborIndex])
-					{
-						openList.remove(neighbor);
-						parent[neighborIndex] = current;
-						g[neighborIndex] = cost;
-						// update parent
-						// update g
-						// remove and re insert using new g to sort
-						auto it = openList.begin();
-						for (auto itEnd = openList.end(); it != itEnd; ++it)
-						{
-							int index = graph.GetIndex({ it->x, it->y });
-							if (cost < g[index])
-							{
-								break;
-							}
-						}
-						openList.insert(it, neighbor);
-					}
+					// A new node, or a cheaper way to a known one (edge relaxation)
+					opened[neighborIndex] = true;
+					parent[neighborIndex] = current;
+					g[neighborIndex] = cost;
+					openList.Push(neighbor, cost);
 				}
 			}
 
 		}
 		//- close node;
 		closedList.push_back(current);
-		closed[graph.GetIndex(current)] = true;
+		closed[currentIndex] = true;
 	}
 
 	Path path;
