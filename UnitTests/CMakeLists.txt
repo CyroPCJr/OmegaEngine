@@ -26,6 +26,7 @@ target_link_libraries(MathTest PRIVATE Omega::Math GTest::gtest)
 
 add_executable(PhysicsTest
 	TestMain.cpp
+	PhysicsTest/CollisionTest.cpp
 	PhysicsTest/PhysicsWorldTest.cpp
 )
 target_link_libraries(PhysicsTest PRIVATE Omega::Physics GTest::gtest)

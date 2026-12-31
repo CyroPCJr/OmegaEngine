@@ -160,4 +160,59 @@ namespace PhysicsTest
 		EXPECT_FLOAT_EQ(particleA->position.x, 0.0f);
 		EXPECT_FLOAT_EQ(particleB->position.x, 2.0f);
 	}
+
+	TEST_F(PhysicsWorldTest, SphereRestsOnThePlaneAtItsRadius)
+	{
+		mWorld.AddStaticPlane({ Math::Vector3::YAxis, 0.0f });
+		const auto particle = AddParticle({ 0.0f, 3.0f, 0.0f });
+		particle->radius = 1.0f;
+		particle->bounce = 0.3f;
+
+		for (int i = 0; i < 640; ++i)
+		{
+			Step(1);
+			ASSERT_GE(particle->position.y, 0.999f) << "step " << i;
+		}
+		EXPECT_NEAR(particle->position.y, 1.0f, 0.01f);
+	}
+
+	TEST_F(PhysicsWorldTest, SphereRestsOnTheBoxAtItsRadius)
+	{
+		mWorld.AddStaticOBB({ Math::Quaternion::Identity, { 0.0f, 1.0f, 0.0f }, { 5.0f, 0.5f, 5.0f } });
+		const auto particle = AddParticle({ 0.0f, 4.0f, 0.0f });
+		particle->radius = 1.0f;
+		particle->bounce = 0.3f;
+
+		for (int i = 0; i < 640; ++i)
+		{
+			Step(1);
+			ASSERT_GE(particle->position.y, 2.499f) << "step " << i;
+		}
+		EXPECT_NEAR(particle->position.y, 2.5f, 0.01f);
+	}
+
+	TEST_F(PhysicsWorldTest, FastParticleDoesNotCrossAThinBox)
+	{
+		mWorld.AddStaticOBB({ Math::Quaternion::Identity, Math::Vector3::Zero, { 5.0f, 0.1f, 5.0f } });
+		const auto particle = AddParticle({ 0.0f, 1.0f, 0.0f });
+		particle->radius = 0.1f;
+		particle->SetVelocity({ 0.0f, -2.0f, 0.0f }); // in one step, ten times the height of the box
+		Step(1);
+		EXPECT_NEAR(particle->position.y, 0.2f, 0.001f);
+		EXPECT_GT(particle->position.y, particle->lastPosition.y); // it bounced up
+	}
+
+	TEST_F(PhysicsWorldTest, BounceDoesNotAddEnergy)
+	{
+		mWorld.AddStaticPlane({ Math::Vector3::YAxis, 0.0f });
+		const auto particle = AddParticle({ 0.0f, 3.0f, 0.0f });
+		particle->radius = 0.5f;
+		particle->bounce = 1.0f;
+
+		for (int i = 0; i < 640; ++i)
+		{
+			Step(1);
+			ASSERT_LE(particle->position.y, 3.0f) << "step " << i;
+		}
+	}
 }

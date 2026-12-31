@@ -1,5 +1,6 @@
 #include "Precompiled.h"
 #include "PhysicsWorld.h"
+#include "Collision.h"
 #include "Particle.h"
 
 using namespace Omega;
@@ -7,6 +8,23 @@ using namespace Omega::Math;
 using namespace Omega::Graphics;
 using namespace Omega::Physics;
 using namespace Omega::Core;
+
+namespace
+{
+	void ResolveContact(Particle& particle, const Contact& contact, float drag) noexcept
+	{
+		Vector3 velocity = particle.position - particle.lastPosition;
+		const float normalSpeed = Dot(velocity, contact.normal);
+		if (normalSpeed < 0.0f) // A particle that is already leaving keeps its velocity
+		{
+			const Vector3 velocityPerpendicular = contact.normal * normalSpeed;
+			const Vector3 velocityParallel = velocity - velocityPerpendicular;
+			velocity = (velocityParallel * (1.0f - drag)) - (velocityPerpendicular * particle.bounce);
+		}
+		particle.SetPosition(particle.position + (contact.normal * contact.depth));
+		particle.SetVelocity(velocity);
+	}
+}
 
 void PhysicsWorld::Initilize(const Settings& settings) noexcept(false)
 {
@@ -101,41 +119,22 @@ void PhysicsWorld::SatisfyConstraints()
 		}
 	}
 
-	for (const auto& plane : mPlanes)
+	for (const auto& p : mParticleManager.GetAllParticles())
 	{
-		for (const auto& p : mParticleManager.GetAllParticles())
+		// A contact changes lastPosition to set the velocity, so keep where the particle really was
+		const Vector3 previousPosition = p->lastPosition;
+		for (const auto& plane : mPlanes)
 		{
-			if ((Math::Dot(p->position, plane.n) <= plane.d &&
-				Math::Dot(p->lastPosition, plane.n) > plane.d))
+			if (const auto contact = Collide(Sphere{ p->position, p->radius }, plane))
 			{
-				const auto velocity = p->position - p->lastPosition;
-				const auto velocityPerpendicular = plane.n * Math::Dot(velocity, plane.n);
-				const auto velocityParallel = velocity - velocityPerpendicular;
-				const auto newVelocity = (velocityParallel * (1.0f - mSettings.drag)) - (velocityPerpendicular * p->bounce);
-				p->SetPosition(p->position - velocityPerpendicular);
-				p->SetVelocity(newVelocity);
+				ResolveContact(*p, *contact, mSettings.drag);
 			}
-		
 		}
-	}
-
-	for (const auto& obb : mOBBs)
-	{
-		for (const auto& p : mParticleManager.GetAllParticles())
+		for (const auto& obb : mOBBs)
 		{
-			if (IsContained(p->position, obb))
+			if (const auto contact = Collide(Sphere{ p->position, p->radius }, previousPosition, obb))
 			{
-				const auto velocity = p->position - p->lastPosition;
-				const auto direction = Normalize(velocity);
-				const Ray ray{ p->lastPosition, direction };
-				Vector3 point, normal;
-				GetContactPoint(ray, obb, point, normal);
-
-				const auto velocityPerpendicular = normal * Math::Dot(velocity, normal);
-				const auto velocityParallel = velocity - velocityPerpendicular;
-				const auto newVelocity = (velocityParallel * (1.0f - mSettings.drag)) - (velocityPerpendicular * p->bounce);
-				p->SetPosition(p->position - velocityPerpendicular);
-				p->SetVelocity(newVelocity);
+				ResolveContact(*p, *contact, mSettings.drag);
 			}
 		}
 	}

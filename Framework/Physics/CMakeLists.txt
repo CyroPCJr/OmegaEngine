@@ -1,4 +1,5 @@
 add_library(OmegaPhysics STATIC
+	Src/Collision.cpp
 	Src/Constraints.cpp
 	Src/ParticleManager.cpp
 	Src/PhysicsWorld.cpp
