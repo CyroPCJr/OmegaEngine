@@ -7,6 +7,7 @@ void Graph::Resize(int column, int rows)
 {
 	mColumns = column;
 	mRows = rows;
+	mNodes.clear(); // the nodes of the last size have their neighbors
 	mNodes.resize(static_cast<size_t>(column * rows));
 
 	const int rowDir[8] = { -1, -1, -1,  0, 0,  1, 1, 1 };

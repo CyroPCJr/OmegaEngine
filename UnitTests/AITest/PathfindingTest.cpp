@@ -86,4 +86,23 @@ namespace AITest
 		const auto isWall = [](Coord coord) { return coord.x == 2; };
 		EXPECT_TRUE(BFS().Search(mGraph, kStart, kEnd, isWall).empty());
 	}
+
+	TEST_F(PathfindingTest, ResizeDoesNotRepeatNeighbors)
+	{
+		mGraph.Resize(5, 5);
+		EXPECT_EQ(mGraph.GetNode({ 0, 0 })->neighbors.size(), 3u);
+		EXPECT_EQ(mGraph.GetNode({ 2, 2 })->neighbors.size(), 8u);
+
+		// A smaller graph does not keep neighbors that no longer exist
+		mGraph.Resize(2, 2);
+		EXPECT_EQ(mGraph.GetNode({ 1, 1 })->neighbors.size(), 3u);
+	}
+
+	TEST(AStarTest, ChebyshevIsTheLargestDistanceOfAnAxis)
+	{
+		AStar search;
+		EXPECT_FLOAT_EQ(search.EstimateCoord({ 0, 0 }, { 5, 3 }, HeuristicType::Chebyshev), 5.0f);
+		EXPECT_FLOAT_EQ(search.EstimateCoord({ 5, 3 }, { 0, 0 }, HeuristicType::Chebyshev), 5.0f);
+		EXPECT_FLOAT_EQ(search.EstimateCoord({ 1, 0 }, { 0, 4 }, HeuristicType::Chebyshev), 4.0f);
+	}
 }

@@ -32,7 +32,9 @@ target_link_libraries(PhysicsTest PRIVATE Omega::Physics GTest::gtest)
 add_executable(AITest
 	TestMain.cpp
 	AITest/AgentTest.cpp
+	AITest/DecisionTest.cpp
 	AITest/PathfindingTest.cpp
+	AITest/PerceptionTest.cpp
 )
 target_link_libraries(AITest PRIVATE Omega::AI GTest::gtest)
 
