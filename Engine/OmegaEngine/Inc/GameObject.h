@@ -71,6 +71,13 @@ namespace Omega
 		std::string_view GetName() const noexcept { return mName; }
 
 		GameObjectHandle GetHandle() const noexcept { return mHandle; }
+
+		// The transform becomes relative to the parent, and destroying the parent also destroys this object.
+		// An invalid handle removes the parent. Returns false if the parent is this object or one of its descendants.
+		// Only for the objects of a world.
+		bool SetParent(GameObjectHandle parent);
+		GameObjectHandle GetParent() const noexcept { return mParent; }
+		const std::vector<GameObjectHandle>& GetChildren() const noexcept { return mChildren; }
 	private:
 		friend class GameWorld;
 
@@ -80,6 +87,8 @@ namespace Omega
 
 		GameWorld* mWorld = nullptr;
 		GameObjectHandle mHandle;
+		GameObjectHandle mParent;
+		std::vector<GameObjectHandle> mChildren;
 		bool mInitialized = false;
 	};
 }

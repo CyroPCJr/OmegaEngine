@@ -67,7 +67,7 @@ namespace Omega
 		}
 
 		GameObjectHandle Find(std::string_view name);
-		void Destroy(GameObjectHandle handle);
+		void Destroy(GameObjectHandle handle); // and its children
 
 		void Update(float deltaTime);
 		void Render();

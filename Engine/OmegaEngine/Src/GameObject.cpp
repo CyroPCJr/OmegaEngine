@@ -51,6 +51,27 @@ void GameObject::DebugUI()
 	}
 }
 
+bool GameObject::SetParent(GameObjectHandle parent)
+{
+	OMEGAASSERT(mHandle.IsValid(), "[GameObject] -- Only the objects of a world can have a parent.");
+	for (const GameObject* ancestor = parent.Get(); ancestor != nullptr; ancestor = ancestor->mParent.Get())
+	{
+		if (ancestor == this) return false;
+	}
+
+	if (GameObject* oldParent = mParent.Get())
+	{
+		std::erase(oldParent->mChildren, mHandle);
+	}
+	mParent.Invalidate();
+	if (GameObject* newParent = parent.Get())
+	{
+		mParent = parent;
+		newParent->mChildren.push_back(mHandle);
+	}
+	return true;
+}
+
 Component* GameObject::AddComponent(const Core::Meta::MetaClass* metaClass)
 {
 	Component* newComponent = static_cast<Component*>(metaClass->Create());

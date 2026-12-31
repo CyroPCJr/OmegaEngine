@@ -68,8 +68,8 @@ Math::OBB ColliderComponent::GetOBB() const
 {
 	if (mTransformComponent == nullptr) return { Math::Quaternion::Identity, center, extend };
 
-	const Math::Vector3& scale = mTransformComponent->scale;
-	return { mTransformComponent->rotation,
+	const Math::Vector3 scale = mTransformComponent->GetWorldScale();
+	return { mTransformComponent->GetWorldRotation(),
 		Math::TransformCoord(center, mTransformComponent->GetWorldMatrix()),
 		{ extend.x * std::abs(scale.x), extend.y * std::abs(scale.y), extend.z * std::abs(scale.z) } };
 }
