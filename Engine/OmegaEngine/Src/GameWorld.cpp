@@ -58,24 +58,15 @@ void GameWorld::Create(std::initializer_list<std::filesystem::path> listTemplate
 
 GameObjectHandle GameWorld::Create(const std::filesystem::path& templateFileName, std::string_view name)
 {
-	auto gameObject = GameObjectFactory::Create(*mGameObjectAllocator, templateFileName);
-	if (!gameObject)
+	GameObject* gameObject = AddGameObject(GameObjectFactory::Create(*mGameObjectAllocator, templateFileName), name);
+	if (gameObject == nullptr)
 	{
 		LOG("[GameWorld] -- Failed to create game object from template %s.", templateFileName.string().c_str());
 		return GameObjectHandle();
 	}
 
-	// Register with the handle pool
-	const auto handle = mGameObjectHandlePool->Register(gameObject);
-
-	// Initialize the game object
-	gameObject->mWorld = this;
-	gameObject->mName = name;
-	gameObject->mHandle = handle;
 	gameObject->Initialize();
-
-	mUpdateList.emplace_back(gameObject);
-	return handle;
+	return gameObject->GetHandle();
 }
 
 GameObjectHandle GameWorld::Find(std::string_view name)
@@ -130,10 +121,10 @@ void GameWorld::Update(float deltaTime)
 		service->Update(deltaTime);
 	}
 
-	// Re-compute size in case new object
-	// list during iteration.
-	for (const auto& gameObj : mUpdateList)
+	// By index and with the size of each moment, because an update can create objects and move the list
+	for (size_t i = 0; i < mUpdateList.size(); ++i)
 	{
+		GameObject* gameObj = mUpdateList[i];
 		if (gameObj->GetHandle().IsValid())
 		{
 			gameObj->Update(deltaTime);
@@ -170,6 +161,16 @@ void GameWorld::DebugUI()
 	{
 		gameObject->DebugUI();
 	}
+}
+
+GameObject* GameWorld::AddGameObject(GameObject* gameObject, std::string_view name)
+{
+	if (gameObject == nullptr) return nullptr;
+
+	gameObject->mWorld = this;
+	gameObject->mName = name;
+	gameObject->mHandle = mGameObjectHandlePool->Register(gameObject);
+	return mUpdateList.emplace_back(gameObject);
 }
 
 void GameWorld::DestroyInternal(GameObject* gameObject)

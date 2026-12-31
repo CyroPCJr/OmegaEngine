@@ -4,6 +4,8 @@
 #include "GameObject.h"
 #include "TransformComponent.h"
 
+#include <cmath>
+
 using namespace Omega;
 using namespace Omega::Graphics;
 
@@ -17,11 +19,12 @@ META_CLASS_END
 void Omega::ColliderComponent::Initialize()
 {
 	mTransformComponent = GetOwner().GetComponent<TransformComponent>();
-	SetAABB({ mTransformComponent->position + center, extend });
+	OMEGAASSERT(mTransformComponent != nullptr, "[ColliderComponent] -- The object needs a TransformComponent.");
 }
 
 void ColliderComponent::Terminate()
 {
+	mTransformComponent = nullptr;
 }
 
 void ColliderComponent::Update([[maybe_unused]] float deltaTime)
@@ -43,11 +46,36 @@ void ColliderComponent::DebugUI()
 		ImGui::Text("Scale");
 		ImGui::End();
 	}*/
-	auto aabb = Math::AABB({ mTransformComponent->position + center, extend });
-	SimpleDraw::AddAABB(aabb, Colors::LightGreen);
+	SimpleDraw::AddOBB(GetOBB(), Colors::LightGreen);
 }
 
-const Math::AABB& ColliderComponent::GetAABB() const
+Math::AABB ColliderComponent::GetAABB() const
 {
-	return mAABB;
+	const Math::OBB obb = GetOBB();
+	const Math::Matrix4 axes = Math::Matrix4::RotationQuaternion(obb.rot);
+	const Math::Vector3 right = Math::GetRight(axes) * obb.extend.x;
+	const Math::Vector3 up = Math::GetUp(axes) * obb.extend.y;
+	const Math::Vector3 forward = Math::GetForward(axes) * obb.extend.z;
+	return { obb.center,
+	{
+		std::abs(right.x) + std::abs(up.x) + std::abs(forward.x),
+		std::abs(right.y) + std::abs(up.y) + std::abs(forward.y),
+		std::abs(right.z) + std::abs(up.z) + std::abs(forward.z)
+	} };
+}
+
+Math::OBB ColliderComponent::GetOBB() const
+{
+	if (mTransformComponent == nullptr) return { Math::Quaternion::Identity, center, extend };
+
+	const Math::Vector3& scale = mTransformComponent->scale;
+	return { mTransformComponent->rotation,
+		Math::TransformCoord(center, mTransformComponent->GetWorldMatrix()),
+		{ extend.x * std::abs(scale.x), extend.y * std::abs(scale.y), extend.z * std::abs(scale.z) } };
+}
+
+Math::Sphere ColliderComponent::GetSphere() const
+{
+	const Math::OBB obb = GetOBB();
+	return { obb.center, std::max({ obb.extend.x, obb.extend.y, obb.extend.z }) };
 }

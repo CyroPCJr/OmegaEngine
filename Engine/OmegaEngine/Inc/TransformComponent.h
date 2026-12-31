@@ -21,9 +21,11 @@ namespace Omega
 
 		void EnableDebugUI(bool isActivated) noexcept { mIsDebugActivated = isActivated; }
 
+		Math::Matrix4 GetWorldMatrix() const noexcept { return Math::Matrix4::Transform(position, rotation, scale); }
+
 		Math::Vector3 position = Math::Vector3::Zero;
-		Math::Quaternion rotation = Math::Quaternion::Zero;
-		Math::Vector3 scale = Math::Vector3::Zero;
+		Math::Quaternion rotation = Math::Quaternion::Identity;
+		Math::Vector3 scale = Math::Vector3::One;
 
 	private:
 		bool mIsDebugActivated = false;
