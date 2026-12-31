@@ -42,6 +42,7 @@
 #include "Easing.h"
 #include "Skeleton.h"
 #include "SkeletonIO.h"
+#include "Pose.h"
 #include "AnimationUtil.h"
 #include "Animator.h"
 

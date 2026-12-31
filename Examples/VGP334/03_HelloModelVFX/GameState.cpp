@@ -85,6 +85,14 @@ void GameState::Initialize()
 	mModel3_StartPosition = { 400.0f, 6.0f, 600.0f };
 	// Initialize and load model from assimp
 	mModel.Initialize("../../Assets/Models/Samba/SambaDancing.model");
+	// The same character, so she can use their animations too
+	for (const char* fileName : { "../../Assets/Models/Capoeira/Capoeira.model", "../../Assets/Models/JumpAttack.model" })
+	{
+		if (!ModelLoader::AddAnimations(fileName, mModel))
+		{
+			LOG("[HelloModelVFX] No animations from %s", fileName);
+		}
+	}
 	mAnimator.Initialize(mModel);
 	mAnimator.PlayAnimation(0);
 
@@ -290,6 +298,24 @@ void GameState::DebugUI()
 		mVecFrames.push_back(fps);
 	}
 	ImGui::PlotLines("##Frames", mVecFrames.data(), static_cast<int>(mVecFrames.size()), 0, nullptr, 0.0f, 300.0f, ImVec2(250.0f, 30.0f));
+
+	ImGui::Text("Animation of the dancer in the middle");
+	ImGui::SliderFloat("Blend time", &mBlendTime, 0.0f, 2.0f);
+	const char* animationNames[] = { "Samba", "Capoeira", "Jump attack" };
+	const size_t animationCount = std::min(std::size(animationNames), mModel.animationSet.clips.size());
+	for (size_t i = 0; i < animationCount; ++i)
+	{
+		if (ImGui::Button(animationNames[i]))
+		{
+			mAnimator.PlayAnimation(i, mBlendTime);
+		}
+		ImGui::SameLine();
+	}
+	if (ImGui::Checkbox("Stop", &mStopAnimation))
+	{
+		mAnimator.StopAnimation(mStopAnimation);
+	}
+
 	ImGui::Checkbox("Set time", &mSetTimeCheck);
 	if (mSetTimeCheck)
 	{

@@ -113,6 +113,7 @@ Open the folder and install the recommended extensions. Run the task `Conan: ins
 * Animation: 
   * Implemented support to save and load animation keyframe using Assimp API once is extract model.
   * Implemented play animation once the file is loaded.
+  * Implemented smooth transitions between the animations of a model with `Animator::PlayAnimation(index, blendTime)`. `ModelLoader::AddAnimations` takes them from other files of the same character.
   * Implemented support to draw Skeletal using `SimpleDraw` with Debug UI (Dear ImGui).
   * Implemented Camera witch allow to move around and oriented into the world view.
   * Material: Support `Textures`, `Colors`,`LightTypes`, `Material` and `Sampler`.
