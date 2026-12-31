@@ -24,6 +24,33 @@ namespace
 		particle.SetPosition(particle.position + (contact.normal * contact.depth));
 		particle.SetVelocity(velocity);
 	}
+
+	// The normal of the contact points to particle a
+	void ResolveContact(Particle& a, Particle& b, const Contact& contact) noexcept
+	{
+		const float totalInvMass = a.invMass + b.invMass;
+		if (totalInvMass <= 0.0f)
+		{
+			return; // neither particle can move
+		}
+
+		Vector3 velocityA = a.position - a.lastPosition;
+		Vector3 velocityB = b.position - b.lastPosition;
+		const float normalSpeed = Dot(velocityA - velocityB, contact.normal);
+		if (normalSpeed < 0.0f) // Particles that are already moving apart keep their velocities
+		{
+			const float bounce = Math::Min(a.bounce, b.bounce);
+			const Vector3 impulse = contact.normal * (-(1.0f + bounce) * normalSpeed / totalInvMass);
+			velocityA += impulse * a.invMass;
+			velocityB -= impulse * b.invMass;
+		}
+
+		const Vector3 correction = contact.normal * (contact.depth / totalInvMass);
+		a.SetPosition(a.position + (correction * a.invMass));
+		a.SetVelocity(velocityA);
+		b.SetPosition(b.position - (correction * b.invMass));
+		b.SetVelocity(velocityB);
+	}
 }
 
 void PhysicsWorld::Initilize(const Settings& settings) noexcept(false)
@@ -40,6 +67,7 @@ void PhysicsWorld::Update(float deltaTime)
 
 		Integrate();
 		SatisfyConstraints();
+		CollideWithEnvironment();
 	}
 }
 
@@ -99,12 +127,14 @@ void PhysicsWorld::Clear(bool onlyDynamic) noexcept(false)
 void PhysicsWorld::Integrate()
 {
 	const float timeStepSqr = Math::Sqr(mSettings.timeStep);
+	mPreviousPositions.clear();
 	for (auto& p : mParticleManager.GetAllParticles())
 	{
 		// Accumulate Forces
 		p->acceleration = mSettings.gravity;
 		const Math::Vector3 displacement = (p->position - p->lastPosition) + (p->acceleration * timeStepSqr);
 		p->lastPosition = p->position;
+		mPreviousPositions.push_back(p->position);
 		p->position += displacement;
 	}
 }
@@ -117,12 +147,43 @@ void PhysicsWorld::SatisfyConstraints()
 		{
 			c->Apply();
 		}
+		if (mSettings.particleCollision)
+		{
+			CollideParticles();
+		}
 	}
+}
 
+void PhysicsWorld::CollideParticles()
+{
+	mParticleIntervals.clear();
 	for (const auto& p : mParticleManager.GetAllParticles())
 	{
-		// A contact changes lastPosition to set the velocity, so keep where the particle really was
-		const Vector3 previousPosition = p->lastPosition;
+		mParticleIntervals.push_back({ p->position.x - p->radius, p->position.x + p->radius, p.get() });
+	}
+	std::ranges::sort(mParticleIntervals, {}, &ParticleInterval::min);
+
+	// In this order, the particles that can touch another one come right after it
+	for (auto a = mParticleIntervals.begin(); a != mParticleIntervals.end(); ++a)
+	{
+		for (auto b = std::next(a); b != mParticleIntervals.end() && b->min < a->max; ++b)
+		{
+			const Sphere sphereA{ a->particle->position, a->particle->radius };
+			const Sphere sphereB{ b->particle->position, b->particle->radius };
+			if (const auto contact = Collide(sphereA, sphereB))
+			{
+				ResolveContact(*a->particle, *b->particle, *contact);
+			}
+		}
+	}
+}
+
+void PhysicsWorld::CollideWithEnvironment()
+{
+	const auto particles = mParticleManager.GetAllParticles();
+	for (size_t i = 0; i < particles.size(); ++i)
+	{
+		const auto& p = particles[i];
 		for (const auto& plane : mPlanes)
 		{
 			if (const auto contact = Collide(Sphere{ p->position, p->radius }, plane))
@@ -132,7 +193,7 @@ void PhysicsWorld::SatisfyConstraints()
 		}
 		for (const auto& obb : mOBBs)
 		{
-			if (const auto contact = Collide(Sphere{ p->position, p->radius }, previousPosition, obb))
+			if (const auto contact = Collide(Sphere{ p->position, p->radius }, mPreviousPositions[i], obb))
 			{
 				ResolveContact(*p, *contact, mSettings.drag);
 			}

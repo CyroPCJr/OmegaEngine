@@ -15,6 +15,8 @@ namespace Omega::Physics
 			float timeStep = 1.0f / 60.0f;
 			float drag = 0.0f;
 			int iterations = 1;
+			// Off by default, because it costs time and pushes apart the particles created at the same place
+			bool particleCollision = false;
 		};
 
 		PhysicsWorld() noexcept = default;
@@ -44,12 +46,26 @@ namespace Omega::Physics
 	private:
 		void Integrate();
 		void SatisfyConstraints();
+		void CollideParticles();
+		void CollideWithEnvironment();
 
 		ParticleManager mParticleManager;
 		Settings mSettings;
 		std::vector<Math::Plane> mPlanes;
 		std::vector<Math::OBB> mOBBs;
 		float mTimer = 0.0f;
+
+		// Where each particle was before the step, because a collision changes lastPosition to set the velocity
+		std::vector<Math::Vector3> mPreviousPositions;
+
+		// The space that a particle takes on the X axis. It is a member only to reuse the memory.
+		struct ParticleInterval
+		{
+			float min = 0.0f;
+			float max = 0.0f;
+			Particle* particle = nullptr;
+		};
+		std::vector<ParticleInterval> mParticleIntervals;
 	};
 
 }

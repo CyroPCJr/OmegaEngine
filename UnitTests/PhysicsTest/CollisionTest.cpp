@@ -16,6 +16,22 @@ namespace PhysicsTest
 		EXPECT_NEAR(actual.z, expected.z, kTolerance);
 	}
 
+	TEST(CollisionTest, TwoSpheres)
+	{
+		const Sphere sphere{ { 1.0f, 0.0f, 0.0f }, 1.0f };
+		EXPECT_FALSE(Collide(sphere, Sphere{ { 4.0f, 0.0f, 0.0f }, 2.0f })); // only touches
+
+		const auto contact = Collide(sphere, Sphere{ { 3.5f, 0.0f, 0.0f }, 2.0f });
+		ASSERT_TRUE(contact);
+		ExpectNear(contact->normal, -Vector3::XAxis); // points to the first sphere
+		EXPECT_NEAR(contact->depth, 0.5f, kTolerance);
+
+		const auto samePoint = Collide(sphere, sphere);
+		ASSERT_TRUE(samePoint);
+		EXPECT_NEAR(Magnitude(samePoint->normal), 1.0f, kTolerance);
+		EXPECT_NEAR(samePoint->depth, 2.0f, kTolerance);
+	}
+
 	TEST(CollisionTest, SphereAndPlane)
 	{
 		const Plane plane{ Vector3::YAxis, 2.0f };
