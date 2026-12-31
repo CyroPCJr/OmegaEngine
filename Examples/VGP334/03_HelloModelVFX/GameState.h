@@ -102,6 +102,8 @@ private:
 
 	// Terrain
 	Omega::Terrain mTerrain;
+	float mBlendTime = 0.3f;
+	bool mStopAnimation = false;
 	float mSetTime = 0.0f;
 	bool mSetTimeCheck = false;
 

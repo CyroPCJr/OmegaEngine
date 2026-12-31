@@ -165,3 +165,36 @@ bool ModelLoader::LoadAnimationSet(const std::filesystem::path& fileName, Animat
 	animationSet.clips.clear();
 	return false;
 }
+
+bool ModelLoader::AddAnimations(const std::filesystem::path& fileName, ModelData& model)
+{
+	Skeleton skeleton;
+	AnimationSet animationSet;
+	if (!LoadSkeleton(fileName, skeleton) || !LoadAnimationSet(fileName, animationSet)) return false;
+
+	bool anyMatch = false;
+	for (auto& clip : animationSet.clips)
+	{
+		Animations boneAnimations(model.skeleton.bones.size());
+		for (const auto& bone : skeleton.bones)
+		{
+			const auto index = static_cast<size_t>(bone->index);
+			if (index >= clip->boneAnimations.size() || clip->boneAnimations[index] == nullptr) continue;
+
+			if (const Bone* target = FindBone(model.skeleton, bone->name.c_str()))
+			{
+				boneAnimations[target->index] = std::move(clip->boneAnimations[index]);
+				anyMatch = true;
+			}
+		}
+		clip->boneAnimations = std::move(boneAnimations);
+	}
+	if (!anyMatch)
+	{
+		Omega::Core::DebugLog("[ModelLoader] The animations of %s are for another skeleton.\n", fileName.string().c_str());
+		return false;
+	}
+
+	std::ranges::move(animationSet.clips, std::back_inserter(model.animationSet.clips));
+	return true;
+}

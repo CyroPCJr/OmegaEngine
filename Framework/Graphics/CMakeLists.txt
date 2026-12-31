@@ -10,6 +10,7 @@ add_library(OmegaGraphicsData STATIC
 	Src/MeshIO.cpp
 	Src/ModelLoader.cpp
 	Src/ObjLoader.cpp
+	Src/Pose.cpp
 	Src/SimpleDraw.cpp
 	Src/Skeleton.cpp
 	Src/SkeletonIO.cpp
