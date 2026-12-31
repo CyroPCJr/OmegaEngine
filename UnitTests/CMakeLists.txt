@@ -17,6 +17,7 @@ target_link_libraries(CoreTest PRIVATE Omega::Core SDL3::SDL3 GTest::gtest)
 add_executable(MathTest
 	TestMain.cpp
 	MathTest/EngineMathTest.cpp
+	MathTest/FrustumTest.cpp
 	MathTest/Matrix4Test.cpp
 	MathTest/QuaternionTest.cpp
 	MathTest/RandomTest.cpp
@@ -75,6 +76,7 @@ add_executable(GraphicsTest
 	GraphicsTest/GraphicsSystemTest.cpp
 	GraphicsTest/EasingTest.cpp
 	GraphicsTest/MeshBuilderTest.cpp
+	GraphicsTest/ModelBoundsTest.cpp
 	GraphicsTest/ModelImporterTest.cpp
 	GraphicsTest/ModelLoaderTest.cpp
 	GraphicsTest/ObjLoaderTest.cpp

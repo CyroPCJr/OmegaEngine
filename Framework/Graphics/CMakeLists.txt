@@ -8,6 +8,7 @@ add_library(OmegaGraphicsData STATIC
 	Src/AnimationUtil.cpp
 	Src/MeshBuilder.cpp
 	Src/MeshIO.cpp
+	Src/ModelBounds.cpp
 	Src/ModelLoader.cpp
 	Src/ObjLoader.cpp
 	Src/Pose.cpp

@@ -118,6 +118,7 @@ Open the folder and install the recommended extensions. Run the task `Conan: ins
   * Implemented Camera witch allow to move around and oriented into the world view.
   * Implemented directional, point and spot lights in `Standard.fx`. The point and spot ones go in `LocalLights`, in the constant buffer 6 of the pixel shader.
   * Material: Support `Textures`, `Colors`,`LightTypes`, `Material` and `Sampler`.
+  * Implemented `Camera::GetFrustum` and `Model::IsVisible` to skip the models that the camera does not see.
 * Mesh:
   * Implemented `MeshBuilder` withc allowed to rendere differents shapres such as: `Cube`,`Plane`, `Sphere`, `Quads` and `Cylinder`.
   * Implemented `VertexTypes` to cache information from `MeshBuilder`.
@@ -128,7 +129,7 @@ Open the folder and install the recommended extensions. Run the task `Conan: ins
 
 #### Math
 * Linear Algebra: Vector2, Vector3, Vector4, Matrix3, Matrix4, Quaternion and Perlin Noise.
-* Geometry: AABB, OBB, Ray, Sphere, Circle, Line Segment, Rectangle and Plane.
+* Geometry: AABB, OBB, Ray, Sphere, Circle, Line Segment, Rectangle, Plane and Frustum.
 * Implemented `EngineMath` as helper class to support all functionality such geometry intersections and helper function for linear algebra.
 
 #### Physics

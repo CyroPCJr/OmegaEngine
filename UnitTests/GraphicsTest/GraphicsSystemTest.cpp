@@ -1005,6 +1005,30 @@ namespace GraphicsTest
 		buffer.Terminate();
 	}
 
+	TEST_F(GraphicsSystemTest, CameraKnowsWhichModelsItSees)
+	{
+		Model model;
+		ASSERT_TRUE(model.Initialize("../../Assets/Models/Capoeira/Capoeira.model"));
+		Animator animator;
+		animator.Initialize(model);
+		animator.Update(0.5f);
+		mCamera.SetPosition({ 0.0f, 100.0f, -350.0f });
+		mCamera.SetFarPlane(1000.0f);
+		const auto isVisible = [&](const Vector3& position)
+		{
+			return model.IsVisible(mCamera.GetFrustum(), Matrix4::Translation(position), animator.GetBoneMatrices());
+		};
+		EXPECT_TRUE(isVisible(Vector3::Zero));
+		EXPECT_TRUE(isVisible({ 340.0f, 0.0f, 0.0f })); // cut by the right side, which is at about 359
+		EXPECT_FALSE(isVisible({ 700.0f, 0.0f, 0.0f }));
+		EXPECT_FALSE(isVisible({ 0.0f, 0.0f, -700.0f })); // behind the camera
+		EXPECT_FALSE(isVisible({ 0.0f, 0.0f, 1000.0f })); // after the far plane
+		mCamera.SetDirection({ 0.0f, 0.0f, -1.0f });
+		EXPECT_FALSE(isVisible(Vector3::Zero));
+		EXPECT_TRUE(isVisible({ 0.0f, 0.0f, -700.0f }));
+		model.Terminate();
+	}
+
 	TEST_F(GraphicsSystemTest, ModelFollowsItsAnimation)
 	{
 		StandardEffect effect;

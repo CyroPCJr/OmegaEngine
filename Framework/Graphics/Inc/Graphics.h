@@ -50,6 +50,7 @@
 #include "MeshIO.h"
 #include "Model.h"
 #include "ModelData.h"
+#include "ModelBounds.h"
 #include "ModelLoader.h"
 #include "ObjLoader.h"
 

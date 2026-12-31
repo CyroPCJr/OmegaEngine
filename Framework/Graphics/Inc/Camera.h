@@ -34,6 +34,9 @@ namespace Omega::Graphics
 
 		Math::Matrix4 GetPerspectiveMatrix() const;
 
+		// What the camera sees with the perspective matrix
+		Math::Frustum GetFrustum() const;
+
 	private:
 		Math::Vector3 mPosition = Math::Vector3::Zero;
 		Math::Vector3 mDirection = Math::Vector3::ZAxis;

@@ -135,4 +135,9 @@ Math::Matrix4 Camera::GetPerspectiveMatrix() const
 		0.0f, 0.0f, d,       1.0f,
 		0.0f, 0.0f, -zn * d, 0.0f
 	};
-}
+}
+
+Math::Frustum Camera::GetFrustum() const
+{
+	return Math::Frustum::FromViewProjection(GetViewMatrix() * GetPerspectiveMatrix());
+}
