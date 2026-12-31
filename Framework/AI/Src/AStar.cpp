@@ -6,7 +6,7 @@ using namespace Omega::AI;
 
 void AStar::Reset(const Graph& graph)
 {
-	openList.clear();
+	openList.Clear();
 	closedList.clear();
 	h.clear();
 	g.clear();
@@ -32,17 +32,22 @@ Path AStar::Search(const Graph& graph,
 	Reset(graph);
 
 	//-  Add start to the open list;
-	openList.push_back(start);
-	opened[graph.GetIndex(start)] = true;
-	h[graph.GetIndex(start)] = getHeuristic(start, end);
+	const int startIndex = graph.GetIndex(start);
+	opened[startIndex] = true;
+	h[startIndex] = getHeuristic(start, end);
+	openList.Push(start, h[startIndex]);
 
 	//- Keep searching until we are done;
 	bool found = false;
-	while (!found && !openList.empty())
+	while (!found && !openList.IsEmpty())
 	{
 		//- Pick the next node from the open list;
-		Coord current = openList.front();
-		openList.pop_front();
+		const Coord current = openList.Pop();
+		const int currentIndex = graph.GetIndex(current);
+		if (closed[currentIndex])
+		{
+			continue; // an old entry of a node that got cheaper
+		}
 
 		//- If node is end, we are done;
 		if (current == end)
@@ -64,63 +69,29 @@ Path AStar::Search(const Graph& graph,
 						continue;
 					}
 
-					const float cost = g[graph.GetIndex(current)] + getCost(current, neighbor);
-					float heuristic = getHeuristic(neighbor, end);
+					const float cost = g[currentIndex] + getCost(current, neighbor);
 					if (!opened[neighborIndex])
 					{
 						opened[neighborIndex] = true;
-						parent[neighborIndex] = current;
-						g[neighborIndex] = cost;
 						// how much the rest of the way!
-						h[neighborIndex] = heuristic;
-
-						// Wrong! Cannot just add to back
-						//openList.push_back(neighbor);
-
-						// for ()
-						// check if (cost + heuristic) < (g[i] + h[i])
-						// insert
-						auto it = openList.begin();
-						for (auto itEnd = openList.end(); it != itEnd; ++it)
-						{
-							int index = graph.GetIndex({ it->x, it->y });
-							if ((cost + heuristic) < (g[index] + h[index]))
-							{
-								break;
-							}
-						}
-						openList.insert(it, neighbor);
+						h[neighborIndex] = getHeuristic(neighbor, end);
 					}
-					else if (cost < g[neighborIndex]) //  edge relaxation
+					else if (cost >= g[neighborIndex])
 					{
-						// update parent
-						// update g
-						// keep it h (i.e no code)
-						// remove and re insert using new f = g + h to sort
-						openList.remove(neighbor);
-						parent[neighborIndex] = current;
-						g[neighborIndex] = cost;
-
-						auto it = openList.begin();
-						for (auto itEnd = openList.end(); it != itEnd; ++it)
-						{
-							int index = graph.GetIndex({ it->x, it->y });
-							if ((cost + heuristic) < (g[index] + h[index]))
-							{
-								break;
-							}
-						}
-						openList.insert(it, neighbor);
-
+						continue;
 					}
 
+					// A new node, or a cheaper way to a known one (edge relaxation)
+					parent[neighborIndex] = current;
+					g[neighborIndex] = cost;
+					openList.Push(neighbor, cost + h[neighborIndex]);
 				}
 			}
 
 		}
 		//- close node;
 		closedList.push_back(current);
-		closed[graph.GetIndex(current)] = true;
+		closed[currentIndex] = true;
 	}
 
 	Path path;

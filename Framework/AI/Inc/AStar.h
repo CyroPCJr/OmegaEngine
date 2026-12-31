@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Graph.h"
+#include "OpenList.h"
 
 namespace Omega::AI
 {
@@ -31,7 +32,7 @@ namespace Omega::AI
 		
 		void Reset(const Graph& graph);
 
-		std::list<Coord> openList;
+		OpenList openList;
 		std::list<Coord> closedList;
 		std::vector<Coord> parent;
 		std::vector<float> h;
