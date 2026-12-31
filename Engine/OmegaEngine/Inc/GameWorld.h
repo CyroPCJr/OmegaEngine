@@ -3,6 +3,9 @@
 #include "GameObjectFactory.h"
 #include "Service.h"
 
+#include <concepts>
+#include <functional>
+
 namespace Omega
 {
 	class GameWorld final
@@ -48,6 +51,21 @@ namespace Omega
 
 		void Create(std::initializer_list<std::filesystem::path> listTemplateFiles, std::string_view name);
 		GameObjectHandle Create(const std::filesystem::path& templateFileName, std::string_view name);
+		// Creates an object without a template. The setup receives the object before it is initialized, to add its components.
+		template <std::invocable<GameObject&> SetupFunc>
+		GameObjectHandle Create(std::string_view name, SetupFunc&& setup)
+		{
+			GameObject* gameObject = AddGameObject(mGameObjectAllocator->New(), name);
+			if (gameObject == nullptr)
+			{
+				LOG("[GameWorld] -- No space for the game object %s.", std::string(name).c_str());
+				return GameObjectHandle();
+			}
+			std::invoke(std::forward<SetupFunc>(setup), *gameObject);
+			gameObject->Initialize();
+			return gameObject->GetHandle();
+		}
+
 		GameObjectHandle Find(std::string_view name);
 		void Destroy(GameObjectHandle handle);
 
@@ -56,6 +74,7 @@ namespace Omega
 		void DebugUI();
 
 	private:
+		GameObject* AddGameObject(GameObject* gameObject, std::string_view name);
 		void DestroyInternal(GameObject* gameObject);
 		void ProcessDestroyList();
 

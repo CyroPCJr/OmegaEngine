@@ -39,6 +39,5 @@ void TransformComponent::DebugUI()
 		ImGui::Text("Scale");
 		ImGui::End();
 	}*/
-	const Matrix4& m = Matrix4::Transform(position, rotation, scale);
-	SimpleDraw::AddTransform(m);
+	SimpleDraw::AddTransform(GetWorldMatrix());
 }

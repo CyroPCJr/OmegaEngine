@@ -17,9 +17,33 @@ namespace EngineTest
 
 		int updates = 0;
 	};
+
+	// Creates one object in its first update, which does the same
+	class SpawnerComponent final : public Component
+	{
+	public:
+		META_DERIVED_DECLARE
+
+		void Update(float) override
+		{
+			if (const int next = std::exchange(remaining, 0) - 1; next >= 0)
+			{
+				GetOwner().GetWorld().Create("Object" + std::to_string(49 - next), [next](GameObject& object)
+				{
+					object.AddComponent<SpawnerComponent>()->remaining = next;
+				});
+			}
+		}
+
+		int remaining = 0;
+	};
 }
 
 META_DERIVED_BEGIN(EngineTest::CounterService, Service)
+META_NO_FIELD
+META_CLASS_END
+
+META_DERIVED_BEGIN(EngineTest::SpawnerComponent, Component)
 META_NO_FIELD
 META_CLASS_END
 
@@ -91,6 +115,36 @@ namespace EngineTest
 		world.Terminate();
 	}
 
+	TEST_F(GameWorldTest, CreatesObjectsWithoutATemplate)
+	{
+		GameWorld world;
+		world.Initialize(1);
+		const GameObjectHandle handle = world.Create("Box", [&](GameObject& object)
+		{
+			EXPECT_EQ(&object.GetWorld(), &world);
+			object.AddComponent<ColliderComponent>()->center = { 0.0f, 1.0f, 0.0f };
+			object.AddComponent<TransformComponent>()->position = { 5.0f, 0.0f, 0.0f };
+		});
+		ASSERT_TRUE(handle.IsValid());
+		EXPECT_TRUE(world.Find("Box") == handle);
+		EXPECT_FLOAT_EQ(handle->GetComponent<ColliderComponent>()->GetAABB().center.x, 5.0f);
+
+		bool called = false;
+		EXPECT_FALSE(world.Create("NoSpace", [&](GameObject&) { called = true; }).IsValid());
+		EXPECT_FALSE(called);
+		world.Terminate();
+	}
+
+	TEST_F(GameWorldTest, ObjectsCanCreateOthersDuringTheUpdate)
+	{
+		GameWorld world;
+		world.Initialize(50);
+		world.Create("Object0", [](GameObject& object) { object.AddComponent<SpawnerComponent>()->remaining = 49; });
+		world.Update(0.1f); // each object creates the next one
+		EXPECT_TRUE(world.Find("Object49").IsValid());
+		world.Terminate();
+	}
+
 	TEST_F(GameWorldTest, MissingTemplateGivesNoObject)
 	{
 		GameWorld world;
@@ -146,6 +200,33 @@ namespace EngineTest
 		gameObject.Initialize();
 		EXPECT_FLOAT_EQ(collider->GetAABB().center.x, 5.0f);
 		EXPECT_FLOAT_EQ(collider->GetAABB().center.y, 1.0f);
+		gameObject.Terminate();
+	}
+
+	TEST(ColliderComponentTest, FollowsTheTransform)
+	{
+		GameObject gameObject;
+		auto* transform = gameObject.AddComponent<TransformComponent>();
+		auto* collider = gameObject.AddComponent<ColliderComponent>();
+		collider->center = { 0.0f, 0.0f, 1.0f };
+		collider->extend = { 1.0f, 2.0f, 3.0f };
+		gameObject.Initialize();
+		EXPECT_FLOAT_EQ(collider->GetOBB().center.z, 1.0f);
+		EXPECT_FLOAT_EQ(collider->GetAABB().extend.z, 3.0f);
+
+		transform->position = { 10.0f, 0.0f, 0.0f };
+		transform->rotation = Quaternion::RotationAxis(Vector3::YAxis, 90.0f * Constants::DegToRad); // Z turns to X
+		transform->scale = { 1.0f, 1.0f, 2.0f };
+		const OBB obb = collider->GetOBB();
+		EXPECT_NEAR(obb.center.x, 12.0f, 1e-5f);
+		EXPECT_NEAR(obb.center.z, 0.0f, 1e-5f);
+		EXPECT_FLOAT_EQ(obb.extend.z, 6.0f);
+		const AABB aabb = collider->GetAABB();
+		EXPECT_NEAR(aabb.center.x, 12.0f, 1e-5f);
+		EXPECT_NEAR(aabb.extend.x, 6.0f, 1e-5f);
+		EXPECT_NEAR(aabb.extend.y, 2.0f, 1e-5f);
+		EXPECT_NEAR(aabb.extend.z, 1.0f, 1e-5f);
+		EXPECT_FLOAT_EQ(collider->GetSphere().radius, 6.0f);
 		gameObject.Terminate();
 	}
 }
