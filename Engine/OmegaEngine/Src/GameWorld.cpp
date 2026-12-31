@@ -91,7 +91,14 @@ void GameWorld::Destroy(GameObjectHandle handle)
 	// Cache the pointer and unregister with the handle pool.
 	// No one can touch this game object anymore!
 	GameObject* gameObject = handle.Get();
+	gameObject->SetParent(GameObjectHandle());
 	mGameObjectHandlePool->Unregister(handle);
+
+	const std::vector<GameObjectHandle> children = std::move(gameObject->mChildren);
+	for (const GameObjectHandle child : children)
+	{
+		Destroy(child);
+	}
 
 	// Check if we can destroy it now
 	if (mUpdating)

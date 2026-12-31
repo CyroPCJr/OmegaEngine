@@ -145,6 +145,91 @@ namespace EngineTest
 		world.Terminate();
 	}
 
+	TEST_F(GameWorldTest, ChildrenFollowTheirParents)
+	{
+		GameWorld world;
+		world.Initialize(3);
+		const auto addTransform = [](GameObject& object) { object.AddComponent<TransformComponent>(); };
+		const GameObjectHandle arm = world.Create("Arm", addTransform);
+		const GameObjectHandle group = world.Create("Group", [&](GameObject& object) { object.SetParent(arm); }); // has no transform
+		const GameObjectHandle hand = world.Create("Hand", [&](GameObject& object)
+		{
+			addTransform(object);
+			object.AddComponent<ColliderComponent>();
+			EXPECT_TRUE(object.SetParent(group));
+		});
+		ASSERT_EQ(group->GetChildren().size(), 1u);
+		EXPECT_TRUE(hand->GetParent() == group);
+
+		auto* armTransform = arm->GetComponent<TransformComponent>();
+		armTransform->position = { 10.0f, 0.0f, 0.0f };
+		armTransform->rotation = Quaternion::RotationAxis(Vector3::YAxis, 90.0f * Constants::DegToRad); // Z turns to X
+		armTransform->scale = Vector3(2.0f);
+		auto* handTransform = hand->GetComponent<TransformComponent>();
+		handTransform->position = { 0.0f, 0.0f, 3.0f };
+		handTransform->rotation = Quaternion::RotationAxis(Vector3::XAxis, 90.0f * Constants::DegToRad); // Y turns to Z
+		EXPECT_NEAR(handTransform->GetWorldPosition().x, 16.0f, 1e-4f);
+		EXPECT_NEAR(handTransform->GetWorldPosition().z, 0.0f, 1e-4f);
+		// The rotation of the matrix, without its scale of 2
+		const Vector3 up = GetUp(Matrix4::RotationQuaternion(handTransform->GetWorldRotation()));
+		EXPECT_NEAR(up.x, 1.0f, 1e-5f);
+		EXPECT_NEAR(GetUp(handTransform->GetWorldMatrix()).x, 2.0f, 1e-5f);
+		const auto* collider = hand->GetComponent<ColliderComponent>();
+		EXPECT_NEAR(collider->GetOBB().center.x, 16.0f, 1e-4f);
+		EXPECT_NEAR(collider->GetOBB().extend.x, 2.0f, 1e-5f);
+
+		handTransform->SetWorldPose({ 1.0f, 2.0f, 3.0f }, Quaternion::Identity);
+		EXPECT_NEAR(handTransform->GetWorldPosition().x, 1.0f, 1e-4f);
+		EXPECT_NEAR(handTransform->GetWorldPosition().y, 2.0f, 1e-4f);
+		EXPECT_NEAR(handTransform->GetWorldPosition().z, 3.0f, 1e-4f);
+		EXPECT_NEAR(std::abs(handTransform->GetWorldRotation().w), 1.0f, 1e-5f);
+
+		EXPECT_TRUE(hand->SetParent(GameObjectHandle()));
+		EXPECT_FALSE(hand->GetParent().IsValid());
+		EXPECT_TRUE(group->GetChildren().empty());
+		EXPECT_TRUE(handTransform->GetWorldPosition() == handTransform->position);
+		world.Terminate();
+	}
+
+	TEST_F(GameWorldTest, AnObjectCannotBeItsOwnAncestor)
+	{
+		GameWorld world;
+		world.Initialize(2);
+		const auto setup = [](GameObject&) {};
+		const GameObjectHandle parent = world.Create("Parent", setup);
+		const GameObjectHandle child = world.Create("Child", setup);
+		EXPECT_TRUE(child->SetParent(parent));
+		EXPECT_FALSE(parent->SetParent(child));
+		EXPECT_FALSE(parent->SetParent(parent));
+		EXPECT_TRUE(child->GetParent() == parent);
+		EXPECT_FALSE(parent->GetParent().IsValid());
+		world.Terminate();
+	}
+
+	TEST_F(GameWorldTest, DestroyingAParentDestroysItsChildren)
+	{
+		GameWorld world;
+		world.Initialize(4);
+		const auto setup = [](GameObject&) {};
+		const GameObjectHandle root = world.Create("Root", setup);
+		const GameObjectHandle middle = world.Create("Middle", setup);
+		const GameObjectHandle leaf = world.Create("Leaf", setup);
+		const GameObjectHandle other = world.Create("Other", setup);
+		middle->SetParent(root);
+		leaf->SetParent(middle);
+		other->SetParent(root);
+
+		world.Destroy(middle);
+		EXPECT_FALSE(leaf.IsValid());
+		EXPECT_TRUE(other.IsValid());
+		ASSERT_EQ(root->GetChildren().size(), 1u);
+		EXPECT_TRUE(root->GetChildren()[0] == other);
+
+		world.Update(0.1f);
+		world.Terminate(); // destroys the ones that are left in any order
+		EXPECT_FALSE(other.IsValid());
+	}
+
 	TEST_F(GameWorldTest, MissingTemplateGivesNoObject)
 	{
 		GameWorld world;
