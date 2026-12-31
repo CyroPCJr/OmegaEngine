@@ -52,6 +52,7 @@ void GameState::Initialize()
 
 	mTransformBuffer.Initialize();
 	mLightBuffer.Initialize();
+	mLocalLightBuffer.Initialize();
 	mMaterialBuffer.Initialize();
 	mSettingsBuffer.Initialize();
 	mPostProcessingSettingsBuffer.Initialize();
@@ -60,6 +61,19 @@ void GameState::Initialize()
 	mDirectionalLight.ambient = { 0.8f, 0.8f, 0.8f, 1.0f };
 	mDirectionalLight.diffuse = { 0.75f, 0.75f, 0.75f, 1.0f };
 	mDirectionalLight.specular = { 0.5f, 0.5f, 0.5f, 1.0f };
+
+	// Lamps between the tanks, and two spots from above
+	mLocalLights.Add(PointLight{ { -10.0f, 6.0f, -10.0f }, 18.0f, Colors::Orange, Colors::Orange });
+	mLocalLights.Add(PointLight{ { 10.0f, 6.0f, 10.0f }, 18.0f, Colors::DeepSkyBlue, Colors::DeepSkyBlue });
+	SpotLight spotLight;
+	spotLight.position = { 0.0f, 25.0f, 0.0f };
+	spotLight.range = 45.0f;
+	spotLight.specular = Colors::White;
+	mLocalLights.Add(spotLight);
+	spotLight.position = { 20.0f, 25.0f, -10.0f };
+	spotLight.direction = { 0.0f, -1.0f, -0.3f };
+	spotLight.diffuse = Colors::Red;
+	mLocalLights.Add(spotLight);
 
 	mMaterial.ambient = { 0.8f, 0.8f, 0.8f, 1.0f };
 	mMaterial.diffuse = { 0.8f, 0.8f, 0.8f, 1.0f };
@@ -128,6 +142,7 @@ void GameState::Terminate()
 	mPostProcessingSettingsBuffer.Terminate();
 	mSettingsBuffer.Terminate();
 	mMaterialBuffer.Terminate();
+	mLocalLightBuffer.Terminate();
 	mLightBuffer.Terminate();
 	mTransformBuffer.Terminate();
 	mGroundMeshBuffer.Terminate();
@@ -320,6 +335,31 @@ void GameState::DebugUI()
 	}
 	if (ImGui::CollapsingHeader("Light", ImGuiTreeNodeFlags_DefaultOpen))
 	{
+		ImGui::Checkbox("Night, with point and spot lights", &mNight);
+		if (mNight)
+		{
+			for (int i = 0; i < mLocalLights.pointLightCount; ++i)
+			{
+				PointLight& light = mLocalLights.pointLights[i];
+				ImGui::PushID(&light);
+				ImGui::DragFloat3("Point light", &light.position.x, 0.1f);
+				ImGui::DragFloat("Range", &light.range, 0.1f, 0.0f, 100.0f);
+				ImGui::ColorEdit3("Color", &light.diffuse.x);
+				ImGui::PopID();
+			}
+			for (int i = 0; i < mLocalLights.spotLightCount; ++i)
+			{
+				SpotLight& light = mLocalLights.spotLights[i];
+				ImGui::PushID(&light);
+				ImGui::DragFloat3("Spot light", &light.position.x, 0.1f);
+				ImGui::DragFloat3("Direction", &light.direction.x, 0.01f, -1.0f, 1.0f);
+				ImGui::DragFloat("Range", &light.range, 0.1f, 0.0f, 100.0f);
+				ImGui::SliderAngle("Inner angle", &light.innerAngle, 0.0f, 90.0f);
+				ImGui::SliderAngle("Outer angle", &light.outerAngle, 0.0f, 90.0f);
+				ImGui::ColorEdit3("Color", &light.diffuse.x);
+				ImGui::PopID();
+			}
+		}
 		bool directionChanged = false;
 		directionChanged |= ImGui::DragFloat("Direction X##Light", &mDirectionalLight.direction.x, 0.01f, -1.0f, 1.0f);
 		directionChanged |= ImGui::DragFloat("Direction Y##Light", &mDirectionalLight.direction.y, 0.01f, -1.0f, 1.0f);
@@ -402,7 +442,16 @@ void GameState::DrawScene()
 	auto matViewLight = mLightCamera.GetViewMatrix();
 	auto matProjLight = mLightProjectMatrix; //mLightCamera.GetPerspectiveMatrix();
 
-	mLightBuffer.Update(mDirectionalLight);
+	DirectionalLight directionalLight = mDirectionalLight;
+	if (mNight)
+	{
+		directionalLight.ambient = { 0.15f, 0.15f, 0.25f, 1.0f };
+		directionalLight.diffuse = { 0.05f, 0.05f, 0.1f, 1.0f };
+		directionalLight.specular = Colors::Black;
+	}
+	mLocalLightBuffer.Update(mNight ? mLocalLights : LocalLights{});
+	mLocalLightBuffer.BindPS(6);
+	mLightBuffer.Update(directionalLight);
 	mLightBuffer.BindVS(1);
 	mLightBuffer.BindPS(1);
 
@@ -410,7 +459,12 @@ void GameState::DrawScene()
 	mMaterialBuffer.BindVS(2);
 	mMaterialBuffer.BindPS(2);
 
-	mSettingsBuffer.Update(mSettings);
+	SettingsData tankSettings = mSettings;
+	if (mNight)
+	{
+		tankSettings.aoMapWeight = 0.0f; // this map adds to the ambient light
+	}
+	mSettingsBuffer.Update(tankSettings);
 	mSettingsBuffer.BindVS(3);
 	mSettingsBuffer.BindPS(3);
 
