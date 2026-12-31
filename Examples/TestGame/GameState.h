@@ -23,4 +23,5 @@ public:
 private:
 	Omega::GameWorld mWorld;
 	Omega::CameraService* mCameraService = nullptr;
+	Omega::GameObjectHandle mPivot;
 };

@@ -11,13 +11,16 @@
 #include "AppState.h"
 
 // Component heardes
+#include "AnimatorComponent.h"
 #include "ColliderComponent.h"
+#include "ModelComponent.h"
 #include "RigidBodyComponent.h"
 #include "TransformComponent.h"
 
 // Service headers
 #include "CameraService.h"
 #include "PhysicsService.h"
+#include "RenderService.h"
 
 // Terrain headers
 #include "Terrain.h"

@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdlib>
+#include <fstream>
 #include <functional>
 
 using namespace Omega;
@@ -182,5 +183,176 @@ namespace EngineTest
 		// The first row stays at the height 5.5, above the center of the camera
 		EXPECT_GT(GetFilledPart(0, HEIGHT / 2), 0.05);
 		EXPECT_LT(GetFilledPart(HEIGHT / 2, HEIGHT), 0.05);
+	}
+
+	// A world with the services that a model needs, which sees 10 units from the center to each side
+	class ModelSceneTest : public SceneTest
+	{
+	protected:
+		void InitializeWorld()
+		{
+			if (mWorld.GetService<CameraService>() == nullptr)
+			{
+				mWorld.AddService<CameraService>();
+				mWorld.AddService<RenderService>();
+			}
+			mWorld.Initialize(10);
+			mWorld.GetService<CameraService>()->GetActiveCamera().SetPosition({ 0.0f, 0.0f, -17.0f });
+		}
+
+		// The model is about 180 units tall, with the origin between the feet
+		GameObjectHandle CreateDancer(const Vector3& position, bool animated)
+		{
+			return mWorld.Create("Dancer", [&](GameObject& object)
+			{
+				if (animated)
+				{
+					object.AddComponent<AnimatorComponent>();
+				}
+				object.AddComponent<ModelComponent>()->fileName = "../../Assets/Models/Capoeira/Capoeira.model";
+				auto* transform = object.AddComponent<TransformComponent>();
+				transform->position = position;
+				transform->scale = Vector3(0.05f);
+			});
+		}
+
+		// How many pixels are not black in the left or in the right half of the screen
+		static size_t CountPixels(bool right)
+		{
+			size_t count = 0;
+			for (size_t i = 0; i < SceneState::sPixels.size(); ++i)
+			{
+				count += (i % WIDTH >= WIDTH / 2) == right && SceneState::sPixels[i] != BLACK;
+			}
+			return count;
+		}
+
+		GameWorld mWorld;
+	};
+
+	TEST_F(ModelSceneTest, ModelIsDrawnWhereTheObjectIs)
+	{
+		ASSERT_NO_FATAL_FAILURE(DrawScene({
+			[&]
+			{
+				InitializeWorld();
+				// The position comes from the parent
+				const GameObjectHandle parent = mWorld.Create("Parent", [](GameObject& object)
+				{
+					object.AddComponent<TransformComponent>()->position = { 7.0f, 0.0f, 0.0f };
+				});
+				const GameObjectHandle dancer = CreateDancer({ 0.0f, -5.0f, 0.0f }, false);
+				dancer->SetParent(parent);
+				const GameObjectHandle other = CreateDancer({ -7.0f, -5.0f, 0.0f }, false);
+				EXPECT_EQ(dancer->GetComponent<ModelComponent>()->GetModel(), other->GetComponent<ModelComponent>()->GetModel());
+				mWorld.Destroy(other);
+			},
+			[&] { mWorld.Render(); },
+			[&] { mWorld.Terminate(); }
+		}));
+		if (IsSkipped()) return;
+		EXPECT_EQ(CountPixels(false), 0u);
+		EXPECT_GT(CountPixels(true), 1000u);
+	}
+
+	TEST_F(ModelSceneTest, AnimatorChangesThePose)
+	{
+		std::vector<uint32_t> pixels[3];
+		for (int i = 0; i < 3; ++i)
+		{
+			ASSERT_NO_FATAL_FAILURE(DrawScene({
+				[&]
+				{
+					InitializeWorld();
+					const GameObjectHandle dancer = CreateDancer({ 0.0f, -5.0f, 0.0f }, i > 0);
+					mWorld.Update(i == 2 ? 1.0f : 0.0f);
+					if (auto* animator = dancer->GetComponent<AnimatorComponent>())
+					{
+						EXPECT_FALSE(animator->GetPose().empty());
+						EXPECT_FALSE(animator->Play(100));
+						EXPECT_FALSE(animator->Play(-1));
+					}
+				},
+				[&] { mWorld.Render(); },
+				[&] { mWorld.Terminate(); }
+			}));
+			if (IsSkipped()) return;
+			pixels[i] = SceneState::sPixels;
+			EXPECT_GT(CountPixels(false) + CountPixels(true), 1000u);
+		}
+		EXPECT_NE(pixels[0], pixels[1]); // the bind pose and the start of the animation
+		EXPECT_NE(pixels[1], pixels[2]);
+	}
+
+	TEST_F(ModelSceneTest, AnimatorBlendsToAnAnimationOfAnotherFile)
+	{
+		ASSERT_NO_FATAL_FAILURE(DrawScene({
+			[&]
+			{
+				InitializeWorld();
+				const GameObjectHandle dancer = CreateDancer({ 0.0f, -5.0f, 0.0f }, true);
+				auto* animator = dancer->GetComponent<AnimatorComponent>();
+				EXPECT_FALSE(animator->Play(1));
+				auto* renderService = mWorld.GetService<RenderService>();
+				const auto& fileName = dancer->GetComponent<ModelComponent>()->fileName;
+				EXPECT_FALSE(renderService->AddAnimations(fileName, "Missing.model"));
+				ASSERT_TRUE(renderService->AddAnimations(fileName, "../../Assets/Models/Samba/SambaDancing.model"));
+
+				// How far the bones are from the pose at the start of the first animation
+				const std::vector<Matrix4> start(animator->GetPose().begin(), animator->GetPose().end());
+				const auto getDistance = [&]
+				{
+					float distance = 0.0f;
+					for (size_t i = 0; i < start.size(); ++i)
+					{
+						for (size_t j = 0; j < start[i].v.size(); ++j)
+						{
+							distance += std::abs(animator->GetPose()[i].v[j] - start[i].v[j]);
+						}
+					}
+					return distance;
+				};
+				ASSERT_TRUE(animator->Play(1));
+				const float full = getDistance();
+				ASSERT_TRUE(animator->Play(0));
+				EXPECT_FLOAT_EQ(getDistance(), 0.0f);
+				ASSERT_TRUE(animator->Play(1, 0.5f));
+				mWorld.Update(0.01f);
+				EXPECT_LT(getDistance(), full * 0.1f);
+				ASSERT_TRUE(animator->Play(1, 0.5f)); // does not start again
+				mWorld.Update(0.5f);
+				EXPECT_GT(getDistance(), full * 0.5f);
+			},
+			[&] { mWorld.Render(); },
+			[&] { mWorld.Terminate(); }
+		}));
+	}
+
+	TEST_F(ModelSceneTest, ReadsTheTemplateAndSurvivesAMissingModel)
+	{
+		const auto path = std::filesystem::temp_directory_path() / "OmegaModelSceneTest.json";
+		ASSERT_NO_FATAL_FAILURE(DrawScene({
+			[&]
+			{
+				InitializeWorld(); // the App registered the components
+				std::ofstream(path) << R"({ "GameObject": { "Components": {
+					"TransformComponent": {},
+					"ModelComponent": { "FileName": "Missing.model" },
+					"AnimatorComponent": { "Clip": 3, "Speed": 2.5 }
+				} } })";
+				const GameObjectHandle object = mWorld.Create(path, "Missing");
+				std::filesystem::remove(path);
+				ASSERT_TRUE(object.IsValid());
+				EXPECT_EQ(object->GetComponent<ModelComponent>()->fileName, "Missing.model");
+				EXPECT_EQ(object->GetComponent<AnimatorComponent>()->clip, 3);
+				EXPECT_FLOAT_EQ(object->GetComponent<AnimatorComponent>()->speed, 2.5f);
+				EXPECT_TRUE(object->GetComponent<AnimatorComponent>()->GetPose().empty());
+				mWorld.Update(0.1f);
+			},
+			[&] { mWorld.Render(); },
+			[&] { mWorld.Terminate(); }
+		}));
+		if (IsSkipped()) return;
+		EXPECT_EQ(CountPixels(false) + CountPixels(true), 0u);
 	}
 }

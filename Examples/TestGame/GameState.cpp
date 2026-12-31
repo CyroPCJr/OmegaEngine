@@ -6,12 +6,30 @@ using namespace Omega::Input;
 using namespace Omega::Math;
 using namespace Omega::Physics;
 
+namespace
+{
+	void CreateBody(GameWorld& world, std::string_view name, const Vector3& position, const Vector3& extend, float mass, bool sphere)
+	{
+		world.Create(name, [&](GameObject& object)
+		{
+			object.AddComponent<TransformComponent>()->position = position;
+			object.AddComponent<ColliderComponent>()->extend = extend;
+			auto* body = object.AddComponent<RigidBodyComponent>();
+			body->mass = mass;
+			body->sphere = sphere;
+		});
+	}
+}
+
 void GameState::Initialize()
 {
 	GraphicsSystem::Get()->get().SetClearColor(Colors::Black);
 
 	mCameraService = mWorld.AddService<CameraService>();
+	auto* physicsService = mWorld.AddService<PhysicsService>();
+	mWorld.AddService<RenderService>();
 	mWorld.Initialize(100);
+	physicsService->GetPhysicsWorld().AddStaticPlane({ Vector3::YAxis, 0.0f });
 
 	auto& camera = mCameraService->GetActiveCamera();
 	camera.SetNearPlane(0.1f);
@@ -26,6 +44,19 @@ void GameState::Initialize()
 		"../../Assets/Templates/longBox.json",
 		"../../Assets/Templates/fatBox.json" }, "Cyro");
 		//mWorld.Create("../../Assets/Templates/test.json", "Test");
+	mWorld.Create("../../Assets/Templates/dancer.json", "Dancer");
+
+	for (int i = 0; i < 5; ++i)
+	{
+		const float height = 6.0f + (static_cast<float>(i) * 2.5f);
+		CreateBody(mWorld, "Box", { 10.0f, height, -2.0f }, Vector3::One, 1.0f, false);
+		CreateBody(mWorld, "Ball", { -10.0f + (static_cast<float>(i) * 0.1f), height, -2.0f }, Vector3::One, 1.0f, true);
+	}
+
+	// The bar is a child of the pivot, which turns in Update, and it pushes the boxes
+	mPivot = mWorld.Create("Pivot", [](GameObject& object) { object.AddComponent<TransformComponent>()->position = { 10.0f, 1.0f, -9.0f }; });
+	CreateBody(mWorld, "Bar", { 5.0f, 0.0f, 0.0f }, { 3.0f, 0.5f, 0.5f }, 0.0f, false);
+	mWorld.Find("Bar")->SetParent(mPivot);
 }
 
 void GameState::Terminate()
@@ -69,6 +100,9 @@ void GameState::Update(float deltaTime)
 		camera.Pitch(mouseYDelta);
 	}
 
+	auto& pivotRotation = mPivot->GetComponent<TransformComponent>()->rotation;
+	pivotRotation = Normalize(Quaternion::RotationAxis(Vector3::YAxis, 0.5f * deltaTime) * pivotRotation);
+
 	mWorld.Update(deltaTime);
 }
 
@@ -83,4 +117,5 @@ void GameState::Render()
 void GameState::DebugUI()
 {
 	mWorld.DebugUI();
+	mWorld.GetService<PhysicsService>()->GetPhysicsWorld().DebugDraw();
 }

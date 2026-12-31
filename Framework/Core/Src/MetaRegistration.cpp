@@ -34,6 +34,16 @@ namespace Omega::Core::Meta
 	}
 
 	template<>
+	void Deserialize<std::string>(void* instance, const rapidjson::Value& value)
+	{
+		if (instance)
+		{
+			*static_cast<std::string*>(instance) = value.GetString();
+		}
+	}
+
+	// Points into the JSON document. Use std::string for a field that lives longer than it.
+	template<>
 	void Deserialize<std::string_view>(void* instance, const rapidjson::Value& value)
 	{
 		if (instance)
@@ -48,6 +58,7 @@ namespace Omega::Core::Meta
 META_TYPE_DEFINE(int, Integer)
 META_TYPE_DEFINE(float, Number)
 META_TYPE_DEFINE(bool, Boolean)
+META_TYPE_DEFINE(std::string, Text)
 META_TYPE_DEFINE(std::string_view, String)
 
 void Omega::Core::StaticMetaRegister() noexcept
