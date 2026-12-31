@@ -38,12 +38,14 @@ namespace InputTest
 			ASSERT_TRUE(SDL_PushEvent(&event));
 		}
 
-		static void PushMouseMove(float x, float y)
+		static void PushMouseMove(float x, float y, float moveX = 0.0f, float moveY = 0.0f)
 		{
 			SDL_Event event{};
 			event.type = SDL_EVENT_MOUSE_MOTION;
 			event.motion.x = x;
 			event.motion.y = y;
+			event.motion.xrel = moveX;
+			event.motion.yrel = moveY;
 			ASSERT_TRUE(SDL_PushEvent(&event));
 		}
 
@@ -62,10 +64,15 @@ namespace InputTest
 		Update();
 		ASSERT_TRUE(mInput.IsKeyDown(KeyCode::W));
 		ASSERT_FALSE(mInput.IsKeyPressed(KeyCode::W));
+		ASSERT_FALSE(mInput.IsKeyReleased(KeyCode::W));
 
 		PushKey(SDL_SCANCODE_W, false);
 		Update();
 		ASSERT_FALSE(mInput.IsKeyDown(KeyCode::W));
+		ASSERT_TRUE(mInput.IsKeyReleased(KeyCode::W));
+
+		Update();
+		ASSERT_FALSE(mInput.IsKeyReleased(KeyCode::W));
 	}
 
 	TEST_F(InputSystemTest, LeftAndRightShiftAreDifferentKeys)
@@ -112,6 +119,68 @@ namespace InputTest
 		ASSERT_TRUE(mInput.IsMousePressed(MouseButton::RBUTTON));
 		ASSERT_FALSE(mInput.IsMouseDown(MouseButton::LBUTTON));
 		ASSERT_FLOAT_EQ(mInput.GetMouseMoveZ(), 2.0f);
+		ASSERT_FLOAT_EQ(mInput.GetMouseAxis(MouseAxis::Wheel), 2.0f);
+
+		event = {};
+		event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+		event.button.button = SDL_BUTTON_RIGHT;
+		ASSERT_TRUE(SDL_PushEvent(&event));
+		Update();
+		ASSERT_TRUE(mInput.IsMouseReleased(MouseButton::RBUTTON));
+		ASSERT_FLOAT_EQ(mInput.GetMouseMoveZ(), 2.0f);
+		ASSERT_FLOAT_EQ(mInput.GetMouseAxis(MouseAxis::Wheel), 0.0f);
+	}
+
+	TEST_F(InputSystemTest, RelativeModeSumsTheMovementAndIgnoresThePosition)
+	{
+		PushMouseMove(0.0f, 100.0f);
+		Update();
+		ASSERT_TRUE(mInput.IsMouseLeftEdge());
+
+		if (!mInput.SetMouseRelativeMode(true))
+		{
+			GTEST_SKIP() << SDL_GetError();
+		}
+		ASSERT_TRUE(mInput.IsMouseRelativeMode());
+		ASSERT_FALSE(mInput.IsMouseLeftEdge());
+
+		// The cursor is stuck at the edge, but the mouse continues to move
+		PushMouseMove(0.0f, 100.0f, -30.25f, 0.0f);
+		PushMouseMove(0.0f, 100.0f, -30.25f, 4.0f);
+		Update();
+		EXPECT_FLOAT_EQ(mInput.GetMouseAxis(MouseAxis::X), -60.5f);
+		EXPECT_FLOAT_EQ(mInput.GetMouseAxis(MouseAxis::Y), 4.0f);
+		EXPECT_EQ(mInput.GetMouseMoveX(), -60);
+		EXPECT_EQ(mInput.GetMouseMoveY(), 4);
+
+		// The half pixel that was left is not lost
+		PushMouseMove(0.0f, 100.0f, -0.5f, 0.0f);
+		Update();
+		EXPECT_EQ(mInput.GetMouseMoveX(), -1);
+
+		Update();
+		EXPECT_FLOAT_EQ(mInput.GetMouseAxis(MouseAxis::X), 0.0f);
+		EXPECT_EQ(mInput.GetMouseMoveX(), 0);
+	}
+
+	TEST_F(InputSystemTest, LeavingTheRelativeModeIsNotAMovement)
+	{
+		PushMouseMove(100.0f, 100.0f);
+		Update();
+		if (!mInput.SetMouseRelativeMode(true))
+		{
+			GTEST_SKIP() << SDL_GetError();
+		}
+		ASSERT_TRUE(mInput.SetMouseRelativeMode(false));
+
+		PushMouseMove(160.0f, 120.0f);
+		Update();
+		EXPECT_EQ(mInput.GetMouseMoveX(), 0);
+		EXPECT_EQ(mInput.GetMouseScreenX(), 160);
+
+		PushMouseMove(170.0f, 120.0f);
+		Update();
+		EXPECT_EQ(mInput.GetMouseMoveX(), 10);
 	}
 
 	TEST_F(InputSystemTest, GamePad)
@@ -136,15 +205,22 @@ namespace InputTest
 		SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, 3000); // inside the dead zone
 		Update();
 		EXPECT_TRUE(mInput.IsAPressed(0));
+		EXPECT_TRUE(mInput.IsGamePadButtonPressed(0, GamePadButton::A));
+		EXPECT_TRUE(mInput.IsGamePadButtonPressed(0, GamePadButton::LeftStickUp));
 		EXPECT_FALSE(mInput.IsBPressed(0));
 		EXPECT_TRUE(mInput.IsLeftThumbStickUp(0));
 		EXPECT_FLOAT_EQ(mInput.GetLeftAnalogY(0), 1.0f);
 		EXPECT_FLOAT_EQ(mInput.GetLeftAnalogX(0), 0.0f);
+
+		Update();
+		EXPECT_TRUE(mInput.IsGamePadButtonDown(0, GamePadButton::A));
+		EXPECT_FALSE(mInput.IsGamePadButtonPressed(0, GamePadButton::A));
 
 		SDL_CloseJoystick(joystick);
 		ASSERT_TRUE(SDL_DetachVirtualJoystick(id));
 		Update();
 		EXPECT_FALSE(mInput.IsGamePadConnected(0));
 		EXPECT_FALSE(mInput.IsAPressed(0));
+		EXPECT_TRUE(mInput.IsGamePadButtonReleased(0, GamePadButton::A));
 	}
 }

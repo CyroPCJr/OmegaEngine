@@ -43,6 +43,7 @@ target_link_libraries(AITest PRIVATE Omega::AI GTest::gtest)
 
 add_executable(InputTest
 	TestMain.cpp
+	InputTest/InputActionMapTest.cpp
 	InputTest/InputSystemTest.cpp
 )
 target_link_libraries(InputTest PRIVATE Omega::Input SDL3::SDL3 GTest::gtest)

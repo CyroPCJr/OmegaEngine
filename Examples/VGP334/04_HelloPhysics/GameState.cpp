@@ -18,6 +18,21 @@ void GameState::Initialize()
 	mCamera.SetPosition({ 0.0f, 10.0f, -30.0f });
 	mCamera.SetLookAt({ 0.0f, 0.0f, 0.0f });
 
+	// The controls of the camera. The mouse only turns it while "Look" is down.
+	mActions.Bind("MoveForward", KeyCode::W);
+	mActions.Bind("MoveForward", KeyCode::S, -1.0f);
+	mActions.Bind("MoveForward", GamePadAxis::LeftY);
+	mActions.Bind("MoveRight", KeyCode::D);
+	mActions.Bind("MoveRight", KeyCode::A, -1.0f);
+	mActions.Bind("MoveRight", GamePadAxis::LeftX);
+	mActions.Bind("Run", KeyCode::LSHIFT);
+	mActions.Bind("Run", GamePadButton::LeftTrigger);
+	mActions.Bind("Look", MouseButton::RBUTTON);
+	mActions.Bind("LookRight", MouseAxis::X, 0.003f);
+	mActions.Bind("LookDown", MouseAxis::Y, 0.003f);
+	mActions.Bind("TurnRight", GamePadAxis::RightX);
+	mActions.Bind("TurnDown", GamePadAxis::RightY, -1.0f);
+
 	// Physics World settings
 	mPhysicsSettings.gravity = { 0.0f, -9.8f, 0.0f };
 	mPhysicsSettings.timeStep = 1.0f / 60.0f;
@@ -51,33 +66,23 @@ void GameState::Terminate()
 
 void GameState::Update(float deltaTime)
 {
-	const auto& inputSystem = InputSystem::Get()->get();
-	const float kMoveSpeed = inputSystem.IsKeyDown(KeyCode::LSHIFT) ? 100.0f : 10.0f;
-	const float moveSpeedDelta = kMoveSpeed * deltaTime;
+	auto& inputSystem = InputSystem::Get()->get();
+	const float moveDelta = (mActions.IsDown(inputSystem, "Run") ? 100.0f : 10.0f) * deltaTime;
+	mCamera.Walk(mActions.GetValue(inputSystem, "MoveForward") * moveDelta);
+	mCamera.Strafe(mActions.GetValue(inputSystem, "MoveRight") * moveDelta);
 
-	if (inputSystem.IsKeyDown(KeyCode::W))
+	const bool isLooking = mActions.IsDown(inputSystem, "Look");
+	inputSystem.SetMouseRelativeMode(isLooking);
+	if (isLooking)
 	{
-		mCamera.Walk(moveSpeedDelta);
+		mCamera.Yaw(mActions.GetValue(inputSystem, "LookRight"));
+		mCamera.Pitch(mActions.GetValue(inputSystem, "LookDown"));
 	}
 
-	if (inputSystem.IsKeyDown(KeyCode::S))
-	{
-		mCamera.Walk(-moveSpeedDelta);
-	}
-	if (inputSystem.IsKeyDown(KeyCode::D))
-	{
-		mCamera.Strafe(moveSpeedDelta);
-	}
-	if (inputSystem.IsKeyDown(KeyCode::A))
-	{
-		mCamera.Strafe(-moveSpeedDelta);
-	}
-	if (inputSystem.IsMouseDown(MouseButton::RBUTTON))
-	{
-		constexpr float kTurnSpeed = 1.0f;
-		mCamera.Yaw(static_cast<float>(inputSystem.GetMouseMoveX()) * kTurnSpeed * deltaTime);
-		mCamera.Pitch(static_cast<float>(inputSystem.GetMouseMoveY()) * kTurnSpeed * deltaTime);
-	}
+	constexpr float kTurnSpeed = 1.5f; // radians per second
+	mCamera.Yaw(mActions.GetValue(inputSystem, "TurnRight") * kTurnSpeed * deltaTime);
+	mCamera.Pitch(mActions.GetValue(inputSystem, "TurnDown") * kTurnSpeed * deltaTime);
+
 	mPhysicsWorld.Update(deltaTime);
 	mClothBrazilFlag.Update(deltaTime);
 	mClothCanadaFlag.Update(deltaTime);

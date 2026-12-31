@@ -137,4 +137,53 @@ namespace Omega::Input
 		MBUTTON = 2,
 	};
 
+	// How much the mouse moved since the last frame, not where it is
+	enum class MouseAxis : uint32_t
+	{
+		X,
+		Y, // down is positive
+		Wheel,
+	};
+
+	enum class GamePadButton : uint32_t
+	{
+		A,
+		B,
+		X,
+		Y,
+		Back,
+		Start,
+		LeftShoulder,
+		RightShoulder,
+		LeftTrigger,
+		RightTrigger,
+		DPadUp,
+		DPadDown,
+		DPadLeft,
+		DPadRight,
+		LeftStick, // pressing the stick itself
+		LeftStickUp,
+		LeftStickDown,
+		LeftStickLeft,
+		LeftStickRight,
+		RightStick,
+		RightStickUp,
+		RightStickDown,
+		RightStickLeft,
+		RightStickRight,
+		Count,
+	};
+
+	// Sticks go from -1 to 1, with up and right as positive. Triggers go from 0 to 1.
+	enum class GamePadAxis : uint32_t
+	{
+		LeftX,
+		LeftY,
+		RightX,
+		RightY,
+		LeftTrigger,
+		RightTrigger,
+		Count,
+	};
+
 }
