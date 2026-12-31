@@ -1,6 +1,10 @@
 #include "Precompiled.h"
 #include "EngineMath.h"
 
+#include <algorithm>
+#include <array>
+#include <limits>
+
 using namespace Omega::Math;
 
 constexpr Vector2 Vector2::Zero{ 0.0f, 0.0f };
@@ -378,6 +382,157 @@ bool Omega::Math::IsContained(const Vector3& point, const OBB& obb)
 
 	// Test against local AABB
 	return IsContained(localPoint, AABB{ Vector3::Zero, Vector3::One });
+}
+
+namespace
+{
+	std::array<Vector3, 3> GetAxes(const OBB& obb)
+	{
+		const Matrix4 rotation = Matrix4::RotationQuaternion(obb.rot);
+		return { GetRight(rotation), GetUp(rotation), GetForward(rotation) };
+	}
+
+	// A point or a direction, seen from the axes of a box
+	Vector3 ToAxes(const Vector3& v, const std::array<Vector3, 3>& axes)
+	{
+		return { Dot(v, axes[0]), Dot(v, axes[1]), Dot(v, axes[2]) };
+	}
+}
+
+bool Omega::Math::Intersect(const Ray& ray, const AABB& aabb, float& distance)
+{
+	const Vector3 origin = ray.origin - aabb.center;
+	const std::array origins{ origin.x, origin.y, origin.z };
+	const std::array directions{ ray.direction.x, ray.direction.y, ray.direction.z };
+	const std::array extends{ aabb.extend.x, aabb.extend.y, aabb.extend.z };
+
+	// The ray is inside the box while it is between the two sides of every axis
+	float enter = 0.0f;
+	float leave = std::numeric_limits<float>::max();
+	for (size_t i = 0; i < origins.size(); ++i)
+	{
+		if (directions[i] == 0.0f)
+		{
+			if (Abs(origins[i]) > extends[i])
+			{
+				return false;
+			}
+			continue;
+		}
+		const float a = (-extends[i] - origins[i]) / directions[i];
+		const float b = (extends[i] - origins[i]) / directions[i];
+		enter = Max(enter, Min(a, b));
+		leave = Min(leave, Max(a, b));
+	}
+	if (enter > leave)
+	{
+		return false;
+	}
+	distance = enter;
+	return true;
+}
+
+bool Omega::Math::Intersect(const Ray& ray, const OBB& obb, float& distance)
+{
+	const auto axes = GetAxes(obb);
+	const Ray localRay{ ToAxes(ray.origin - obb.center, axes), ToAxes(ray.direction, axes) };
+	return Intersect(localRay, AABB{ Vector3::Zero, obb.extend }, distance);
+}
+
+bool Omega::Math::Intersect(const Ray& ray, const Sphere& sphere, float& distance)
+{
+	const Vector3 toCenter = sphere.center - ray.origin;
+	const float radiusSqr = Sqr(sphere.radius);
+	if (MagnitudeSqr(toCenter) <= radiusSqr)
+	{
+		distance = 0.0f;
+		return true;
+	}
+
+	const float directionSqr = MagnitudeSqr(ray.direction);
+	const float along = Dot(toCenter, ray.direction);
+	if (directionSqr == 0.0f || along <= 0.0f)
+	{
+		return false; // no direction, or the sphere is behind
+	}
+
+	// From the center to the closest point of the ray
+	const float closest = along / directionSqr;
+	const float gapSqr = MagnitudeSqr(toCenter - ray.direction * closest);
+	if (gapSqr > radiusSqr)
+	{
+		return false;
+	}
+	distance = Max(closest - std::sqrt((radiusSqr - gapSqr) / directionSqr), 0.0f);
+	return true;
+}
+
+bool Omega::Math::Intersect(const Sphere& s0, const Sphere& s1)
+{
+	return DistanceSqr(s0.center, s1.center) <= Sqr(s0.radius + s1.radius);
+}
+
+bool Omega::Math::Intersect(const Sphere& sphere, const AABB& aabb)
+{
+	const Vector3 center = sphere.center - aabb.center;
+	const Vector3& e = aabb.extend;
+	const Vector3 closest{ Clamp(center.x, -e.x, e.x), Clamp(center.y, -e.y, e.y), Clamp(center.z, -e.z, e.z) };
+	return DistanceSqr(center, closest) <= Sqr(sphere.radius);
+}
+
+bool Omega::Math::Intersect(const Sphere& sphere, const OBB& obb)
+{
+	const Vector3 center = ToAxes(sphere.center - obb.center, GetAxes(obb));
+	return Intersect(Sphere{ center, sphere.radius }, AABB{ Vector3::Zero, obb.extend });
+}
+
+bool Omega::Math::Intersect(const AABB& b0, const AABB& b1)
+{
+	const Vector3 offset = b1.center - b0.center;
+	const Vector3 reach = b0.extend + b1.extend;
+	return Abs(offset.x) <= reach.x && Abs(offset.y) <= reach.y && Abs(offset.z) <= reach.z;
+}
+
+bool Omega::Math::Intersect(const AABB& aabb, const OBB& obb)
+{
+	return Intersect(OBB{ Quaternion::Identity, aabb.center, aabb.extend }, obb);
+}
+
+bool Omega::Math::Intersect(const OBB& b0, const OBB& b1)
+{
+	const auto axes0 = GetAxes(b0);
+	const auto axes1 = GetAxes(b1);
+	const Vector3 offset = b1.center - b0.center;
+
+	// The boxes are apart when there is a gap between their shadows on some axis
+	const auto hasGap = [&](const Vector3& axis)
+	{
+		const auto getReach = [&axis](const std::array<Vector3, 3>& axes, const Vector3& extend)
+		{
+			return Abs(Dot(axes[0], axis)) * extend.x + Abs(Dot(axes[1], axis)) * extend.y + Abs(Dot(axes[2], axis)) * extend.z;
+		};
+		return Abs(Dot(offset, axis)) > getReach(axes0, b0.extend) + getReach(axes1, b1.extend);
+	};
+
+	// It is enough to check the sides of the two boxes and the directions between their edges
+	if (std::ranges::any_of(axes0, hasGap) || std::ranges::any_of(axes1, hasGap))
+	{
+		return false;
+	}
+	for (const Vector3& axis0 : axes0)
+	{
+		for (const Vector3& axis1 : axes1)
+		{
+			// Parallel edges give no direction, and the sides already cover that case
+			constexpr float minLengthSqr = 1e-6f;
+			const Vector3 axis = Cross(axis0, axis1);
+			if (MagnitudeSqr(axis) > minLengthSqr && hasGap(axis))
+			{
+				return false;
+			}
+		}
+	}
+	return true;
 }
 
 bool Omega::Math::GetContactPoint(const Ray& ray, const OBB& obb, Vector3& point, Vector3& normal)
