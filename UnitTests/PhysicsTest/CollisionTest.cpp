@@ -109,4 +109,65 @@ namespace PhysicsTest
 
 		EXPECT_FALSE(Collide(Sphere{ { 9.0f, -4.0f, 0.0f }, 1.0f }, { 9.0f, 4.0f, 0.0f }, box)); // passes beside it
 	}
+
+	TEST(CollisionTest, BoxOnBoxTouchesWithTheWholeCommonArea)
+	{
+		const OBB floor{ Quaternion::Identity, Vector3::Zero, { 5.0f, 1.0f, 5.0f } };
+		const OBB box{ Quaternion::Identity, { 4.5f, 1.9f, 0.0f }, Vector3::One }; // half of a unit is beyond the edge
+
+		for (const bool boxIsFirst : { true, false })
+		{
+			const BoxContact contact = boxIsFirst ? Collide(box, floor) : Collide(floor, box);
+			ExpectNear(contact.normal, boxIsFirst ? Vector3::YAxis : -Vector3::YAxis);
+			ASSERT_EQ(contact.count, 4u);
+			for (size_t i = 0; i < contact.count; ++i)
+			{
+				EXPECT_NEAR(contact.points[i].depth, 0.1f, kTolerance);
+				EXPECT_GE(contact.points[i].position.x, 3.5f - kTolerance);
+				EXPECT_LE(contact.points[i].position.x, 5.0f + kTolerance);
+				EXPECT_NEAR(Abs(contact.points[i].position.z), 1.0f, kTolerance);
+			}
+		}
+	}
+
+	TEST(CollisionTest, TurnedBoxOnBoxHasEightPoints)
+	{
+		const OBB box{ Quaternion::Identity, Vector3::Zero, Vector3::One };
+		const OBB turned{ Quaternion::RotationAxis(Vector3::YAxis, Constants::Pi * 0.25f), { 0.0f, 1.9f, 0.0f }, Vector3::One };
+		const BoxContact contact = Collide(turned, box);
+		ExpectNear(contact.normal, Vector3::YAxis);
+		EXPECT_EQ(contact.count, 8u);
+	}
+
+	TEST(CollisionTest, CrossedEdgesTouchInOnePoint)
+	{
+		// Two boxes with an edge up and an edge down, one along Z and the other along X
+		const OBB below{ Quaternion::RotationAxis(Vector3::ZAxis, Constants::Pi * 0.25f), Vector3::Zero, Vector3::One };
+		const OBB above{ Quaternion::RotationAxis(Vector3::XAxis, Constants::Pi * 0.25f), { 0.2f, (2.0f * std::sqrt(2.0f)) - 0.1f, 0.3f }, Vector3::One };
+		const BoxContact contact = Collide(above, below);
+		ASSERT_EQ(contact.count, 1u);
+		ExpectNear(contact.normal, Vector3::YAxis);
+		EXPECT_NEAR(contact.points[0].depth, 0.1f, kTolerance);
+		ExpectNear(contact.points[0].position, { 0.0f, std::sqrt(2.0f) - 0.05f, 0.3f });
+	}
+
+	TEST(CollisionTest, BoxesApartDoNotTouch)
+	{
+		const OBB box{ Quaternion::Identity, Vector3::Zero, Vector3::One };
+		EXPECT_EQ(Collide(box, OBB{ Quaternion::Identity, { 0.0f, 2.01f, 0.0f }, Vector3::One }).count, 0u);
+
+		// The boxes around them overlap, but the corner of the turned one does not reach the other
+		const OBB turned{ Quaternion::RotationAxis(Vector3::ZAxis, Constants::Pi * 0.25f), { 2.0f, 2.0f, 0.0f }, Vector3::One };
+		EXPECT_EQ(Collide(box, turned).count, 0u);
+	}
+
+	TEST(CollisionTest, BoxAndPlane)
+	{
+		const Plane plane{ Vector3::YAxis, 1.0f };
+		const OBB box{ Quaternion::Identity, { 0.0f, 1.9f, 0.0f }, Vector3::One };
+		const BoxContact contact = Collide(box, plane);
+		ASSERT_EQ(contact.count, 4u);
+		EXPECT_NEAR(contact.points[0].depth, 0.1f, kTolerance);
+		EXPECT_EQ(Collide(OBB{ Quaternion::Identity, { 0.0f, 2.1f, 0.0f }, Vector3::One }, plane).count, 0u);
+	}
 }

@@ -51,6 +51,47 @@ namespace
 		b.SetPosition(b.position - (correction * b.invMass));
 		b.SetVelocity(velocityB);
 	}
+
+	// The normal of the contact points to the particle
+	void ResolveContact(Particle& particle, RigidBody& body, const Contact& contact, float drag, float timeStep) noexcept
+	{
+		if (particle.invMass <= 0.0f)
+		{
+			if (body.invMass <= 0.0f)
+			{
+				return; // neither can move
+			}
+			body.position -= contact.normal * contact.depth;
+		}
+
+		// The velocity of a particle is per step, and the one of a body is per second
+		const Vector3 point = particle.position - (contact.normal * particle.radius);
+		Vector3 particleVelocity = (particle.position - particle.lastPosition) / timeStep;
+		const auto applyImpulse = [&](const Vector3& direction, float speedChange)
+		{
+			const float impulse = speedChange / (particle.invMass + body.GetInvMassAt(point, direction));
+			particleVelocity += direction * (impulse * particle.invMass);
+			body.ApplyImpulse(direction * -impulse, point);
+		};
+
+		const Vector3 velocity = particleVelocity - body.GetVelocityAt(point);
+		const float normalSpeed = Dot(velocity, contact.normal);
+		if (normalSpeed < 0.0f)
+		{
+			applyImpulse(contact.normal, -(1.0f + Math::Min(particle.bounce, body.bounce)) * normalSpeed);
+			const Vector3 velocityParallel = velocity - (contact.normal * normalSpeed);
+			if (const float parallelSpeed = Magnitude(velocityParallel); parallelSpeed > 0.0f)
+			{
+				applyImpulse(velocityParallel / parallelSpeed, -drag * parallelSpeed);
+			}
+		}
+
+		if (particle.invMass > 0.0f)
+		{
+			particle.SetPosition(particle.position + (contact.normal * contact.depth));
+		}
+		particle.SetVelocity(particleVelocity * timeStep);
+	}
 }
 
 void PhysicsWorld::Initilize(const Settings& settings) noexcept(false)
@@ -67,6 +108,11 @@ void PhysicsWorld::Update(float deltaTime)
 
 		Integrate();
 		SatisfyConstraints();
+		if (!mRigidBodies.empty())
+		{
+			mRigidBodySolver.Step(mRigidBodies, mPlanes, mOBBs, mSettings.gravity, mSettings.timeStep);
+			CollideWithRigidBodies();
+		}
 		CollideWithEnvironment();
 	}
 }
@@ -87,6 +133,31 @@ void PhysicsWorld::DebugDraw() const
 	{
 		SimpleDraw::AddOBB(obb, Colors::Red);
 	}
+
+	for (const auto& body : mRigidBodies)
+	{
+		if (body->shape == RigidBody::Shape::Box)
+		{
+			SimpleDraw::AddOBB(body->GetOBB(), Colors::Yellow);
+		}
+		else
+		{
+			// The line shows the rotation
+			const Vector3 right = GetRight(Matrix4::RotationQuaternion(body->rotation));
+			SimpleDraw::AddSphere(body->position, body->radius, 8, 8, Colors::Yellow);
+			SimpleDraw::AddLine(body->position, body->position + (right * body->radius), Colors::Red);
+		}
+	}
+}
+
+RigidBody& PhysicsWorld::AddRigidBody(const RigidBody& body)
+{
+	return *mRigidBodies.emplace_back(std::make_unique<RigidBody>(body));
+}
+
+void PhysicsWorld::RemoveRigidBody(const RigidBody& body)
+{
+	std::erase_if(mRigidBodies, [&body](const auto& other) { return other.get() == &body; });
 }
 
 #pragma region For Enviroment
@@ -116,6 +187,7 @@ void PhysicsWorld::AddStaticOBB(std::initializer_list<Math::OBB> obbs)
 void PhysicsWorld::Clear(bool onlyDynamic) noexcept(false)
 {
 	mParticleManager.Clear();
+	mRigidBodies.clear();
 
 	if (!onlyDynamic)
 	{
@@ -173,6 +245,28 @@ void PhysicsWorld::CollideParticles()
 			if (const auto contact = Collide(sphereA, sphereB))
 			{
 				ResolveContact(*a->particle, *b->particle, *contact);
+			}
+		}
+	}
+}
+
+void PhysicsWorld::CollideWithRigidBodies()
+{
+	const auto particles = mParticleManager.GetAllParticles();
+	for (size_t i = 0; i < particles.size(); ++i)
+	{
+		Particle& particle = *particles[i];
+		for (const auto& body : mRigidBodies)
+		{
+			const Sphere sphere{ particle.position, particle.radius };
+			auto contact = Collide(sphere, body->GetBoundingSphere());
+			if (contact && body->shape == RigidBody::Shape::Box)
+			{
+				contact = Collide(sphere, mPreviousPositions[i], body->GetOBB());
+			}
+			if (contact)
+			{
+				ResolveContact(particle, *body, *contact, mSettings.drag, mSettings.timeStep);
 			}
 		}
 	}

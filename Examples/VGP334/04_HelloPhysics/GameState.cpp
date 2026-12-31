@@ -144,6 +144,11 @@ void GameState::DebugUI()
 		UseBallAndChains(1);
 	}
 
+	if (ImGui::Button("Rigid bodies!"))
+	{
+		UseRigidBodies(6);
+	}
+
 	static int clothMode = 0;
 	ImGui::Separator();
 	ImGui::Text("Cloth!");
@@ -285,5 +290,31 @@ void GameState::UseBallAndChains(int count)
 		AddSpring(p3, p4, restLength);
 		AddSpring(p4, p5, restLength);
 		AddSpring(p5, p6, restLength);
+	}
+}
+
+void GameState::UseRigidBodies(int rows)
+{
+	ClearParticles();
+
+	// A wall in the shape of a pyramid
+	constexpr float kSize = 0.8f;
+	for (int row = 0; row < rows; ++row)
+	{
+		const int count = rows - row;
+		for (int i = 0; i < count; ++i)
+		{
+			const float x = (static_cast<float>(i) - (0.5f * static_cast<float>(count - 1))) * kSize * 2.1f;
+			const float y = kSize * (1.0f + (2.0f * static_cast<float>(row)));
+			mPhysicsWorld.AddRigidBody(RigidBody::CreateBox({ Quaternion::Identity, { x, y, -10.0f }, Vector3(kSize) }, 1.0f));
+		}
+	}
+
+	// A heavy ball that knocks it down, and others that roll on the boxes of the world
+	RigidBody& ball = mPhysicsWorld.AddRigidBody(RigidBody::CreateSphere({ { 2.0f, 2.0f, -28.0f }, 1.2f }, 8.0f));
+	ball.linearVelocity = { -1.0f, 4.0f, 14.0f };
+	for (int i = 0; i < 4; ++i)
+	{
+		mPhysicsWorld.AddRigidBody(RigidBody::CreateSphere({ { -8.0f + static_cast<float>(i), 12.0f, static_cast<float>(i) }, 0.5f }, 1.0f));
 	}
 }

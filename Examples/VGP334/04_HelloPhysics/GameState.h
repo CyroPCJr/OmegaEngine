@@ -22,6 +22,7 @@ private:
 	void UseTetrahedronParticles(int count);
 	void UseCubeParticles(int count);
 	void UseBallAndChains(int count);
+	void UseRigidBodies(int rows);
 
 	Omega::Graphics::Camera mCamera;
 	Omega::Physics::PhysicsWorld mPhysicsWorld;

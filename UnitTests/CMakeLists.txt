@@ -28,6 +28,7 @@ add_executable(PhysicsTest
 	TestMain.cpp
 	PhysicsTest/CollisionTest.cpp
 	PhysicsTest/PhysicsWorldTest.cpp
+	PhysicsTest/RigidBodyTest.cpp
 )
 target_link_libraries(PhysicsTest PRIVATE Omega::Physics GTest::gtest)
 
