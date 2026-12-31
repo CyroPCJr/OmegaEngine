@@ -10,6 +10,8 @@ add_library(OmegaEngine STATIC
 	Src/GameWorld.cpp
 	Src/MetaRegistration.cpp
 	Src/Omega.cpp
+	Src/PhysicsService.cpp
+	Src/RigidBodyComponent.cpp
 	Src/Service.cpp
 	Src/Skydome.cpp
 	Src/Terrain.cpp

@@ -18,13 +18,11 @@ META_CLASS_END
 
 void Omega::ColliderComponent::Initialize()
 {
-	mTransformComponent = GetOwner().GetComponent<TransformComponent>();
-	OMEGAASSERT(mTransformComponent != nullptr, "[ColliderComponent] -- The object needs a TransformComponent.");
+	OMEGAASSERT(GetOwner().GetComponent<TransformComponent>() != nullptr, "[ColliderComponent] -- The object needs a TransformComponent.");
 }
 
 void ColliderComponent::Terminate()
 {
-	mTransformComponent = nullptr;
 }
 
 void ColliderComponent::Update([[maybe_unused]] float deltaTime)
@@ -66,11 +64,13 @@ Math::AABB ColliderComponent::GetAABB() const
 
 Math::OBB ColliderComponent::GetOBB() const
 {
-	if (mTransformComponent == nullptr) return { Math::Quaternion::Identity, center, extend };
+	// Not kept from Initialize, because another component can ask for the box before that
+	const auto* transform = GetOwner().GetComponent<TransformComponent>();
+	if (transform == nullptr) return { Math::Quaternion::Identity, center, extend };
 
-	const Math::Vector3& scale = mTransformComponent->scale;
-	return { mTransformComponent->rotation,
-		Math::TransformCoord(center, mTransformComponent->GetWorldMatrix()),
+	const Math::Vector3 scale = transform->GetWorldScale();
+	return { transform->GetWorldRotation(),
+		Math::TransformCoord(center, transform->GetWorldMatrix()),
 		{ extend.x * std::abs(scale.x), extend.y * std::abs(scale.y), extend.z * std::abs(scale.z) } };
 }
 
