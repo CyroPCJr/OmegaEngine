@@ -39,7 +39,7 @@ namespace Omega
 			static_assert(std::is_base_of_v<Component, ComponentType>,
 				"[GameObject] -- Cannot add type ComponentType which is not derived from Component.");
 			OMEGAASSERT(!mInitialized, "[GameObject] -- Cannot add new components once the game object is already initialized.");
-			auto& newComponent = mComponents.push_back(std::make_unique<ComponentType>());
+			auto& newComponent = mComponents.emplace_back(std::make_unique<ComponentType>());
 			newComponent->mOwner = this;
 			return static_cast<ComponentType*>(newComponent.get());
 		}
