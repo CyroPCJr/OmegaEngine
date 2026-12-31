@@ -132,4 +132,32 @@ namespace PhysicsTest
 		EXPECT_TRUE(Graphics::SimpleDraw::GetLineVertices().empty());
 		Graphics::SimpleDraw::TerminateBuffers();
 	}
+
+	TEST_F(PhysicsWorldTest, SpringSeparatesParticlesAtTheSamePoint)
+	{
+		const auto particleA = AddParticle({ 1.0f, 2.0f, 3.0f });
+		const auto particleB = AddParticle({ 1.0f, 2.0f, 3.0f });
+
+		Spring(particleA.get(), particleB.get(), 2.0f).Apply();
+		EXPECT_FLOAT_EQ(Math::Distance(particleA->position, particleB->position), 2.0f);
+		EXPECT_FLOAT_EQ((particleA->position + particleB->position).y, 4.0f); // both moved the same
+	}
+
+	TEST_F(PhysicsWorldTest, SpringDoesNotMoveParticlesWithInfiniteMass)
+	{
+		const auto particleA = AddParticle({ 0.0f, 0.0f, 0.0f });
+		const auto particleB = AddParticle({ 4.0f, 0.0f, 0.0f });
+		const Spring spring(particleA.get(), particleB.get(), 2.0f);
+
+		particleA->invMass = 0.0f;
+		particleB->invMass = 0.0f;
+		spring.Apply();
+		EXPECT_FLOAT_EQ(particleA->position.x, 0.0f);
+		EXPECT_FLOAT_EQ(particleB->position.x, 4.0f);
+
+		particleB->invMass = 1.0f;
+		spring.Apply();
+		EXPECT_FLOAT_EQ(particleA->position.x, 0.0f);
+		EXPECT_FLOAT_EQ(particleB->position.x, 2.0f);
+	}
 }
