@@ -1,51 +1,24 @@
 #pragma once
 
-#include "AnimationSet.h"
-#include "Material.h"
+#include "ModelData.h"
 #include "Texture.h"
-#include "Skeleton.h"
-#include "Mesh.h"
 #include "MeshBuffer.h"
 
 namespace Omega::Graphics
 {
 
-	class Model;
-
-	class ModelLoader
-	{
-	public :
-		static void LoadModel(const std::filesystem::path& fileName, Model& model);
-		static void LoadSkeleton(const std::filesystem::path& fileName, Skeleton& model);
-		static void LoadAnimationSet(const std::filesystem::path& fileName, AnimationSet& animationSet);
-	};
-
-	class Model
+	// Model data plus the GPU resources needed to draw it
+	class Model : public ModelData
 	{
 	public:
-		void Initialize(const std::filesystem::path& fileName);
+		// When a file cannot be read, the reason is logged and the model stays empty, so it draws nothing
+		bool Initialize(const std::filesystem::path& fileName);
 		void Terminate();
 
 		void Draw() const;
 	public:
-		struct MeshData
-		{
-			SkinnedMesh mesh; // CPU data
-			uint32_t materialIndex = 0;
-			MeshBuffer meshBuffer; //GPU data
-		};
-		
-		struct MaterialData
-		{
-			Material material; // CPU data
-			std::string diffuseMapName;
-			std::unique_ptr<Texture> diffuseMap; // GPU data
-		};
-
-		std::vector<MeshData> meshData;
-		std::vector<MaterialData> materialData;
-		Skeleton skeleton;
-		AnimationSet animationSet;
+		std::vector<MeshBuffer> meshBuffers; // One per mesh
+		std::vector<std::unique_ptr<Texture>> diffuseMaps; // One per material
 	};
 
 }

@@ -12,7 +12,7 @@ namespace Omega::AI
 	public:
 		using StateType = State<AgentType>;
 
-		explicit StateMachine(const AgentType& agent) noexcept
+		explicit StateMachine(AgentType& agent) noexcept
 			: mAgent(agent) 
 		{}
 

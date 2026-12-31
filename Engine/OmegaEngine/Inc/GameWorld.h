@@ -1,11 +1,10 @@
 #pragma once
 
 #include "GameObjectFactory.h"
+#include "Service.h"
 
 namespace Omega
 {
-	class Service;
-
 	class GameWorld final
 	{
 	public:
@@ -80,7 +79,6 @@ namespace Omega
 		std::unique_ptr<GameObjectHandlePool> mGameObjectHandlePool;
 		bool mInitialized = false;
 		bool mUpdating = false;
-		char padding[2]{};
 	};
 
 }

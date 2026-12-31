@@ -8,7 +8,7 @@ namespace Omega::AI
 	public:
 		enum class Status { Inactive, Active, Completed, Failed };
 
-		Goal(const AgentType& agent) noexcept
+		Goal(AgentType& agent) noexcept
 			: mAgent(agent) 
 		{}
 

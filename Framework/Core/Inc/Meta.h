@@ -24,6 +24,11 @@
 	static const Omega::Core::Meta::MetaClass* StaticGetMetaClass();\
 	virtual const Omega::Core::Meta::MetaClass* GetMetaClass() const { return StaticGetMetaClass(); }
 
+// For the classes that use META_DERIVED_BEGIN
+#define META_DERIVED_DECLARE\
+	static const Omega::Core::Meta::MetaClass* StaticGetMetaClass();\
+	const Omega::Core::Meta::MetaClass* GetMetaClass() const override { return StaticGetMetaClass(); }
+
 #define META_CLASS_BEGIN(ClassType)\
 	META_CLASS_BEGIN_INTERNAL(ClassType)\
 		const Omega::Core::Meta::MetaClass* parentMetaClass = nullptr;

@@ -4,8 +4,6 @@
 #include "GameObject.h"
 #include "TransformComponent.h"
 
-#include <ImGui\Inc\imgui.h>
-
 using namespace Omega;
 using namespace Omega::Graphics;
 
@@ -26,7 +24,7 @@ void ColliderComponent::Terminate()
 {
 }
 
-void ColliderComponent::Update(float deltaTime)
+void ColliderComponent::Update([[maybe_unused]] float deltaTime)
 {
 }
 

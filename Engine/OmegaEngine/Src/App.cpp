@@ -1,18 +1,14 @@
 #include "Precompiled.h"
 #include "App.h"
+#include "AppGraphics.h"
 #include "MetaRegistration.h"
 
-#pragma comment(lib, "FW1FontWrapper.lib")
+#include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_stdinc.h>
 
 using namespace Omega;
 using namespace Omega::Core;
-using namespace Omega::Graphics;
 using namespace Omega::Input;
-
-namespace
-{
-	constexpr uint32_t MAX_VERTEX_SIZE = 1024u * 1024u;
-}
 
 void App::ChangeState(std::string_view name)
 {
@@ -32,25 +28,30 @@ void App::Run(const AppConfig& appConfig)
 	Math::StaticMetaRegister();
 	Omega::StaticMetaRegister();
 
+	// The paths of the assets start two levels above the executable, wherever it was called from
+	if (const char* basePath = SDL_GetBasePath())
+	{
+		std::error_code error;
+		std::filesystem::current_path(reinterpret_cast<const char8_t*>(basePath), error);
+	}
+
 	// Setup our application window
-	mWindow.Initialize(
-		GetModuleHandle(NULL),
-		appConfig.appName.c_str(),
-		appConfig.windowWidth,
-		appConfig.windowHeight);
+	if (!mWindow.Initialize(appConfig.appName, appConfig.windowWidth, appConfig.windowHeight))
+	{
+		return;
+	}
 
 	// Initialize the input system
 	Omega::Core::FpsHelper fpsCounter;
-	const auto& handle = mWindow.GetWindow();
-	InputSystem::StaticInitialize(handle);
+	InputSystem::StaticInitialize(mWindow);
 
 	// Initialize the graphics system
-	GraphicsSystem::StaticInitialize(handle, false);
-	auto& graphicsSystem = GraphicsSystem::Get()->get();
-	graphicsSystem.SetClearColor(Colors::Black); // default background color
-	DebugUI::StaticInitialize(handle, false, true);
-	SimpleDraw::StaticInitialize(MAX_VERTEX_SIZE);
-	RendererManager::StaticInitialize();
+	if (!AppGraphics::Initialize(mWindow))
+	{
+		InputSystem::StaticTerminate();
+		mWindow.Terminate();
+		return;
+	}
 
 #pragma region Initialize engine system
 	//OnInit
@@ -59,9 +60,12 @@ void App::Run(const AppConfig& appConfig)
 	mCurrentState = mAppState.begin()->second.get();
 	mCurrentState->Initialize();
 
+	// The tests set this variable to run the examples for a short time
+	const char* frameLimit = SDL_getenv("OMEGA_EXIT_AFTER_FRAMES");
+	int remainingFrames = frameLimit != nullptr ? SDL_atoi(frameLimit) : 0;
+
 	mRunning = true;
 	auto& inputSystem = InputSystem::Get()->get();
-	auto& rendererManager = RendererManager::Get()->get();
 
 	while (mRunning)
 	{
@@ -83,16 +87,18 @@ void App::Run(const AppConfig& appConfig)
 
 		mCurrentState->Update(TimeUtil::GetDeltaTime());
 
-		graphicsSystem.BeginRender(fpsCounter);
+		AppGraphics::BeginRender(fpsCounter);
 		mCurrentState->Render();
 		fpsCounter.Update();
-		rendererManager.Render();
 
-		DebugUI::BeginRender();
+		AppGraphics::BeginDebugUI();
 		mCurrentState->DebugUI();
-		DebugUI::EndRender();
+		AppGraphics::EndRender(fpsCounter, appConfig.showFps);
 
-		graphicsSystem.EndRender(fpsCounter);
+		if (remainingFrames > 0 && --remainingFrames == 0)
+		{
+			Quit();
+		}
 
 		//OnGameLoop
 	}
@@ -104,13 +110,10 @@ void App::Run(const AppConfig& appConfig)
 
 void App::Terminate()
 {
-	DebugUI::StaticTerminate();
-	InputSystem::StaticTerminate();
-	GraphicsSystem::StaticTerminate();
-	SimpleDraw::StaticTerminate();
-	RendererManager::StaticTerminate();
-
+	// Reverse order of initialization
 	mCurrentState->Terminate();
 
+	AppGraphics::Terminate();
+	InputSystem::StaticTerminate();
 	mWindow.Terminate();
 }

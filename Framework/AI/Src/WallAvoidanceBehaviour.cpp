@@ -1,4 +1,4 @@
-#include <Precompiled.h>
+#include "Precompiled.h"
 #include <Agent.h>
 #include <AIWorld.h>
 #include <WallAvoidanceBehaviour.h>
@@ -35,7 +35,7 @@ Vector2 WallAvoidanceBehaviour::WallAvoidance(const AI::Agent& agent, Vector2& d
 	{
 		Vector2 feeler = mFeelers[flr];
 		//run through each wall checking for any intersection points
-		for (int w = 0, total = wallList.size(); w < total; ++w)
+		for (int w = 0, total = static_cast<int>(wallList.size()); w < total; ++w)
 		{
 			if (Intersect(agent.position, feeler, wallList[w].from, wallList[w].to, distance, closestPoint))
 			{
@@ -85,11 +85,11 @@ void WallAvoidanceBehaviour::CreateFeelers(const AI::Agent& agent)
 	// feelers point straight to front
 	mFeelers[0] = agent.position + mDetectionFeelerLength * agent.heading;
 
-	// feelers point straight to left 45º
+	// feelers point straight to left 45 degrees
 	Vector2 temp = Rotate(agent.heading, 0.7f);
 	mFeelers[1] = agent.position + mDetectionFeelerLength * 0.5f * temp;
 
-	// feelers point straight to right -45º
+	// feelers point straight to right -45 degrees
 	temp = Rotate(agent.heading, -0.7f);
 	mFeelers[2] = agent.position + mDetectionFeelerLength * 0.5f * temp;
 }

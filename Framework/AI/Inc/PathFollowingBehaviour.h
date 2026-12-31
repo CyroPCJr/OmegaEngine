@@ -23,7 +23,6 @@ namespace Omega::AI
 		Omega::Math::Vector2 GetNormalPoint(const Omega::Math::Vector2& predictionLocation, const Omega::Math::Vector2& pointA, const Omega::Math::Vector2& pointB);
 
 		std::vector<Omega::Math::Vector2> mPaths;
-		const float mSwitchPointDistance = 200.0f;
 	};
 
 }

@@ -21,6 +21,18 @@ namespace Omega::Math
 			std::array<float, 16> v;
 		};
 
+		Matrix4() noexcept = default;
+		constexpr Matrix4(
+			float m11, float m12, float m13, float m14,
+			float m21, float m22, float m23, float m24,
+			float m31, float m32, float m33, float m34,
+			float m41, float m42, float m43, float m44) noexcept
+			: _11(m11), _12(m12), _13(m13), _14(m14)
+			, _21(m21), _22(m22), _23(m23), _24(m24)
+			, _31(m31), _32(m32), _33(m33), _34(m34)
+			, _41(m41), _42(m42), _43(m43), _44(m44)
+		{}
+
 		const static Matrix4 Identity;
 		const static Matrix4 Zero;
 
@@ -130,13 +142,13 @@ namespace Omega::Math
 			return *this;
 		}
 
-		constexpr Matrix4 operator*(const float p)
+		constexpr Matrix4 operator*(const float p) const noexcept
 		{
-			_11 *= p; _12 *= p; _13 *= p; _14 *= p;
-			_21 *= p; _22 *= p; _23 *= p; _24 *= p;
-			_31 *= p; _32 *= p; _33 *= p; _34 *= p;
-			_41 *= p; _42 *= p; _43 *= p; _44 *= p;
-			return *this;
+			return {
+				_11 * p, _12 * p, _13 * p, _14 * p,
+				_21 * p, _22 * p, _23 * p, _24 * p,
+				_31 * p, _32 * p, _33 * p, _34 * p,
+				_41 * p, _42 * p, _43 * p, _44 * p };
 		}
 
 		constexpr Matrix4 operator+(const Matrix4& m) noexcept

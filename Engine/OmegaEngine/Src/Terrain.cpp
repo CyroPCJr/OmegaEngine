@@ -1,7 +1,7 @@
 #include "Precompiled.h"
 #include "Terrain.h"
 
-#include <ImGui\Inc\imgui.h>
+#include <imgui.h>
 
 using namespace Omega;
 
@@ -19,8 +19,7 @@ void Terrain::Initialize(uint32_t numRows, uint32_t numCols, float cellSize)
 	mTerrainPixelShader.Initialize(L"../../Assets/Shaders/Terrain.fx");
 
 	mSampler.Initialize(Graphics::Sampler::Filter::Anisotropic, Graphics::Sampler::AddressMode::Wrap);
-	//TODO: corrigir isso e executar o ctor ao inves do metodo Initialize
-	//mGrassTexture.Initialize("../../Assets/Images/grass_2048.jpg");
+	mGrassTexture.emplace("../../Assets/Images/grass_2048.jpg");
 
 	GenerateIndices();
 	GenerateVertices();
@@ -30,6 +29,8 @@ void Terrain::Initialize(uint32_t numRows, uint32_t numCols, float cellSize)
 
 void Terrain::Terminate()
 {
+	mMeshBuffer.Terminate();
+	mGrassTexture.reset();
 	mSampler.Terminate();
 	mTerrainPixelShader.Terminate();
 	mTerrainVertexShader.Terminate();
@@ -38,8 +39,12 @@ void Terrain::Terminate()
 
 void Terrain::LoadHeightmap(const std::filesystem::path& filePath)
 {
-	FILE* file = nullptr;
-	fopen_s(&file, filePath.u8string().c_str(), "rb");
+	FILE* file = Core::FileOpen(filePath, "rb");
+	if (file == nullptr)
+	{
+		LOG("[Terrain] -- Failed to open the heightmap %s.", filePath.string().c_str());
+		return;
+	}
 
 	fseek(file, 0L, SEEK_END);
 	uint32_t fileSize = ftell(file);
@@ -86,7 +91,7 @@ void Terrain::Render(const Graphics::Camera& camera)
 	mConstantBuffer.BindPS();
 
 	mSampler.BindPS();
-	mGrassTexture.BindPS(0);
+	mGrassTexture->BindPS(0);
 
 	mTerrainVertexShader.Bind();
 	mTerrainPixelShader.Bind();

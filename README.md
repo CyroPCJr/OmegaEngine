@@ -11,28 +11,76 @@
 6. [Acknowledgments](#acknowledgments)
 
 ## About
-Omega engine is a Custom Game Engine developed using C++17 and DirectX 11. 
+Omega engine is a Custom Game Engine developed using C++23. It draws with SDL GPU and runs on macOS, Linux and Windows. 
 
 The purpose to build this project to understand better how engines works under the hood to develop games.
 
 ---
 
 ## How to use it
-### Prerequisite:
-Visual Studio 2019
 
-### How to use:
+The engine builds with CMake, Ninja and Conan on macOS, Linux and Windows. The build covers `Core`, `Math`, `Input`, `Physics`, `AI`, `Graphics`, `OmegaEngine`, the `ModelImporter` tool, the examples of `VGP242`, `VGP330`, `VGP332` and `VGP334`, `GpuProof`, `TestGame` and the unit tests. All of it draws with SDL GPU. The `FinalProject` of `VGP332` has not been ported, because it needs a library that is not in the repository.
 
-Creating new windows c ++ project, adding the library as reference Omega.h and using the Omega Property sheet.
-#### Example:
-```cpp
-#include <OmegaEngine/Inc/Omega.h>
+The last version for Visual Studio and Direct3D 11 is on commit `4709ea1`.
+
+### Prerequisites
+
+* A C++23 compiler: Apple Clang (Xcode 26), GCC 15 or Visual Studio 2026
+* CMake 3.25 or newer, Ninja and Conan 2
+
+On macOS:
+
+```sh
+xcode-select --install
+brew install cmake ninja conan
+conan profile detect
 ```
-To use Dear ImGui API calls, it is necessary to include the header in .cpp files:
-#### Example:
-```cpp
-#include <ImGui\Inc\imgui.h>
+
+### Build and test
+
+```sh
+conan install . -s build_type=Debug -s compiler.cppstd=23 --build=missing
+cmake --preset debug
+cmake --build --preset debug
+ctest --preset debug
 ```
+
+For a release build, use `build_type=Release` and the `release` preset.
+
+On Linux, SDL also needs the X11 and udev development packages. To let Conan install them, add `-c tools.system.package_manager:mode=install -c tools.system.package_manager:sudo=True` to `conan install`.
+
+On Windows, run `build\Debug\generators\conanbuild.bat` in the same Command Prompt before the CMake commands, so that Ninja can find the compiler.
+
+### Run an example
+
+```sh
+bin/Debug/01_HelloWindow
+```
+
+It opens a black window. Close it or press Esc to quit.
+
+`bin/Debug/GpuProof` draws a triangle, a textured cube, an animated model, a sprite and a text with [SDL GPU](https://wiki.libsdl.org/SDL3/CategoryGPU), the graphics API of the engine. It uses Metal on macOS, Vulkan on Linux, and Direct3D 12 or Vulkan on Windows. The FPS counter in the top left corner is `DebugUI::ShowFps`, which any program that uses `DebugUI` can call.
+
+Each example also runs for a few frames as a test, with the variable `OMEGA_EXIT_AFTER_FRAMES`. The examples are in `Examples`. To build only the engine, configure with `-DOMEGA_BUILD_EXAMPLES=OFF`.
+
+### Shaders
+
+The shaders are written in HLSL, in `Assets/Shaders`. The build converts them to SPIR-V, MSL and, on Windows, DXBC, and writes the results to `bin/<Config>/Shaders`. `omega_add_shaders`, in `cmake/OmegaShaders.cmake`, does this for the files listed in `Framework/Graphics/CMakeLists.txt`. SDL accepts at most 4 constant buffers of 4 KB in each stage. A larger one is declared as a `StructuredBuffer`, as in `Standard.fx`, and C++ still uses `ConstantBuffer`.
+
+### Convert a model
+
+`ModelImporter` converts formats such as `.fbx`, `.obj`, `.dae` and `.gltf` to the format of the engine:
+
+```sh
+bin/Debug/ModelImporter Assets/Models/Capoeira/Capoeira.fbx Capoeira.model
+```
+
+It writes the `.model`, `.materialData`, `.skeleton` and `.animset` files, and the embedded textures, to the folder of the output file.
+
+### VS Code
+
+Open the folder and install the recommended extensions. Run the task `Conan: install (Debug)` once, then select the `Debug` preset in CMake Tools. To debug, choose a launch target in CMake Tools and press F5.
+
 ---
 
 ## Features
@@ -54,7 +102,7 @@ To use Dear ImGui API calls, it is necessary to include the header in .cpp files
   * Hide
 
 #### Core
-* Implemented windows initialzaion using Win32 API.
+* Implemented window initialization using SDL.
 * Implemented Memory management:
   * `Block Allocator`: Store and release a certain chunk of memory of objects avoiding memory fragmentation. 
   * `Typed Allocator`: Custom Class types that can used whitin block allocator.
@@ -73,7 +121,7 @@ To use Dear ImGui API calls, it is necessary to include the header in .cpp files
   * Implemented `VertexTypes` to cache information from `MeshBuilder`.
   * Implemented `SimpleDraw` using for visual debuging.
 * Renderer:
-  * Implemented `TexturesManager` to load, assign and render the textures using Direct3D as render pipeline.
+  * Implemented `TexturesManager` to load, assign and render the textures using SDL GPU as render pipeline.
   * Implemente `SpriteRendererManager` support to draw fonts and load 2D textures with position and scale.
 
 #### Math
@@ -92,9 +140,11 @@ To use Dear ImGui API calls, it is necessary to include the header in .cpp files
 
 * [Assimp](https://github.com/assimp/assimp) used to import 3D models
 * [Dear ImGui](https://github.com/ocornut/imgui) used for Debug UI
-* [DirectXTK](https://github.com/microsoft/DirectXTK) DirectX Tool Kit for DirectX 11
-* [FW1FontWrapper](https://github.com/gamelaster/FW1FontWrapper) used to render Fonts using Direct3D 11
 * [RapidJson](https://github.com/Tencent/rapidjson/) used to serialize and deserilize Json files
+* [SDL](https://github.com/libsdl-org/SDL) used for the window, input and graphics
+* [stb](https://github.com/nothings/stb) used to load images and render fonts
+
+Conan downloads them. The versions are in `conanfile.py`.
 
 ---
 

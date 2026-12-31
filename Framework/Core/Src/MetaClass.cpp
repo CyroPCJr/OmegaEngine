@@ -12,9 +12,9 @@ MetaClass::MetaClass(std::string_view name,
 	std::vector<MetaField> fields,
 	CreateFunc create) noexcept
 	: MetaType(MetaType::Category::Class, name, size)
-	, mParent(parent)
-	, mFields(std::move(fields))
 	, mCreate(std::move(create))
+	, mFields(std::move(fields))
+	, mParent(parent)
 {
 }
 
@@ -59,13 +59,13 @@ size_t MetaClass::GetFieldCount() const noexcept
 
 void* MetaClass::Create() const
 {
-	OMEGAASSERT(mCreate == nullptr, "[MetaClass] -- No creation callable registered for '%s'.", GetName());
+	OMEGAASSERT(mCreate != nullptr, "[MetaClass] -- No creation callable registered for '%s'.", GetName().c_str());
 	return mCreate();
 }
 
 void MetaClass::Deserialize(void* classInstance, const rapidjson::Value& jsonValue) const
 {
-	for (const auto& member : jsonValue.GetObjectW())
+	for (const auto& member : jsonValue.GetObject())
 	{
 		if (const auto& metaField = FindField(member.name.GetString()); metaField)
 		{

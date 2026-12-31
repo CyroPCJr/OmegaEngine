@@ -21,6 +21,5 @@ namespace Omega::Core::Meta
 		const MetaType* GetPointerType() const noexcept { return mPointerType; }
 	private:
 		const MetaType* const mPointerType;
-		int mPadding{};
 	};
 }

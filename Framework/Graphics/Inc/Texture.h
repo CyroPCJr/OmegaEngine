@@ -1,5 +1,9 @@
 #pragma once
 
+#include "Common.h"
+
+struct SDL_GPUTexture;
+
 namespace Omega::Graphics
 {
 
@@ -7,6 +11,8 @@ namespace Omega::Graphics
 	{
 	public:
 		
+		// Reads PNG, JPG, BMP, TGA and the other formats of stb_image. When the file cannot be read,
+		// the reason is logged and the texture is black.
 		explicit Texture(const std::filesystem::path& fileName);
 		~Texture() noexcept = default;
 
@@ -21,12 +27,18 @@ namespace Omega::Graphics
 
 		constexpr uint32_t GetWidth() const noexcept { return mWidth; }
 		constexpr uint32_t GetHeight() const noexcept { return mHeight; }
-		ID3D11ShaderResourceView* GetShaderResourceView() const noexcept { return mShaderResourceView.Get(); }
+		bool IsValid() const noexcept { return mTexture != nullptr; }
+		SDL_GPUTexture* GetTexture() const noexcept { return mTexture.get(); }
 
 	private:
-		Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> mShaderResourceView;
+		struct Deleter
+		{
+			void operator()(SDL_GPUTexture* texture) const noexcept;
+		};
+
+		std::unique_ptr<SDL_GPUTexture, Deleter> mTexture;
 		uint32_t mWidth{ 0u };
 		uint32_t mHeight{ 0u };
 	};
 
-}
+}

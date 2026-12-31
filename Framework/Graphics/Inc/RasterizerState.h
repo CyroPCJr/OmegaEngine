@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Common.h"
+
 namespace Omega::Graphics
 {
 	class RasterizerState final
@@ -9,7 +11,7 @@ namespace Omega::Graphics
 		enum class FillMode { Solid, Wireframe };
 
 		RasterizerState() = default;
-		~RasterizerState();
+		~RasterizerState() = default;
 
 		RasterizerState(const RasterizerState&) = delete;
 		RasterizerState& operator=(const RasterizerState&) = delete;
@@ -21,6 +23,7 @@ namespace Omega::Graphics
 		void Clear();
 
 	private:
-		ID3D11RasterizerState* mRasterizerState = nullptr;
+		CullMode mCullMode = CullMode::Back;
+		FillMode mFillMode = FillMode::Solid;
 	};
-}
+}

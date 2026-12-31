@@ -1,88 +1,103 @@
 #include "Precompiled.h"
 #include "MeshBuffer.h"
 
-#include "D3DUtil.h"
+#include "GpuContext.h"
 
 using namespace Omega;
 using namespace Omega::Graphics;
+
+namespace
+{
+	SDL_GPUBuffer* CreateBuffer(GpuContext& context, SDL_GPUBufferUsageFlags usage, const void* data, uint32_t size)
+	{
+		const SDL_GPUBufferCreateInfo info{ usage, size, 0 };
+		SDL_GPUBuffer* buffer = SDL_CreateGPUBuffer(context.GetDevice(), &info);
+		if (buffer == nullptr)
+		{
+			LogGpuError("Failed to create a buffer");
+		}
+		else if (data != nullptr)
+		{
+			context.UploadBuffer(buffer, data, size);
+		}
+		return buffer;
+	}
+}
 
 void MeshBuffer::Initialize(const void* vertices, unsigned int vertexSize, unsigned int vertexCount, const uint32_t* indices, unsigned int indexCount, bool dynamic)
 {
 	mIndiceCount = indexCount;
 	mVertexSize = vertexSize;
 	mVertexCount = vertexCount;
+	mMaxVertexCount = vertexCount;
 
-	// size in memory bytes
-	D3D11_BUFFER_DESC bufferDesc{};
-	bufferDesc.ByteWidth = static_cast<size_t>(vertexCount * mVertexSize);
-	bufferDesc.Usage = dynamic ? D3D11_USAGE_DYNAMIC : D3D11_USAGE_DEFAULT;
-	bufferDesc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-	bufferDesc.CPUAccessFlags = dynamic ? D3D11_CPU_ACCESS_WRITE : 0u; // Use CPU
-	bufferDesc.MiscFlags = 0;
-	bufferDesc.StructureByteStride = 0;
+	GpuContext* context = GetGpuContext();
+	if (context == nullptr || vertexCount == 0)
+	{
+		return;
+	}
 
-	D3D11_SUBRESOURCE_DATA initData{};
-	initData.pSysMem = vertices;
-
-	auto device = GetDevice();
-
-	HRESULT hr = device->CreateBuffer(&bufferDesc, vertices ? &initData : nullptr, &mVertexBuffer);
-	OMEGAASSERT(SUCCEEDED(hr), "Fail to create vertex buffer.");
-
-	// Create index buffer
+	const uint32_t size = vertexCount * vertexSize;
+	mVertexBuffer = CreateBuffer(*context, SDL_GPU_BUFFERUSAGE_VERTEX, vertices, size);
+	if (dynamic)
+	{
+		const SDL_GPUTransferBufferCreateInfo info{ SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, size, 0 };
+		mTransferBuffer = SDL_CreateGPUTransferBuffer(context->GetDevice(), &info);
+	}
 	if (indices && indexCount > 0)
 	{
-		bufferDesc.ByteWidth = indexCount * sizeof(uint32_t);
-		bufferDesc.BindFlags = D3D11_BIND_INDEX_BUFFER;
-		initData.pSysMem = indices;
-		hr = device->CreateBuffer(&bufferDesc, &initData, &mIndexBuffer);
-		OMEGAASSERT(SUCCEEDED(hr), "Failed to create index buffer");
+		mIndexBuffer = CreateBuffer(*context, SDL_GPU_BUFFERUSAGE_INDEX, indices, indexCount * static_cast<uint32_t>(sizeof(uint32_t)));
 	}
 }
 
 void MeshBuffer::SetTopology(Topology topology)
 {
-	if (topology == Topology::Lines)
-	{
-		mTopology = D3D11_PRIMITIVE_TOPOLOGY_LINELIST;
-	}
-	else
-	{
-		mTopology = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
-	}
+	mTopology = topology;
 }
 
 void MeshBuffer::Update(const void* vertexData, uint32_t numVertices)
 {
-	mVertexCount = numVertices;
-	auto context = GetContext();
-	D3D11_MAPPED_SUBRESOURCE resource;
-	context->Map(mVertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &resource);
-	memcpy(resource.pData, vertexData, numVertices * mVertexSize);
-	context->Unmap(mVertexBuffer, 0);
+	OMEGAASSERT(mTransferBuffer != nullptr, "[MeshBuffer] Only a dynamic buffer can be updated.");
+	OMEGAASSERT(numVertices <= mMaxVertexCount, "[MeshBuffer] Too many vertices: %u of %u", numVertices, mMaxVertexCount);
+	mVertexCount = std::min(numVertices, mMaxVertexCount);
+
+	GpuContext* context = GetGpuContext();
+	if (context != nullptr && mVertexBuffer != nullptr && mVertexCount > 0)
+	{
+		context->UploadBuffer(mVertexBuffer, vertexData, mVertexCount * mVertexSize, mTransferBuffer);
+	}
 }
 
 void MeshBuffer::Terminate()
 {
-	SafeRelease(mVertexBuffer);
-	SafeRelease(mIndexBuffer);
+	if (mVertexBuffer == nullptr)
+	{
+		return;
+	}
+	if (GpuContext* context = GetGpuContext())
+	{
+		SDL_ReleaseGPUBuffer(context->GetDevice(), mVertexBuffer);
+		SDL_ReleaseGPUBuffer(context->GetDevice(), mIndexBuffer);
+		SDL_ReleaseGPUTransferBuffer(context->GetDevice(), mTransferBuffer);
+	}
+	mVertexBuffer = nullptr;
+	mIndexBuffer = nullptr;
+	mTransferBuffer = nullptr;
 }
 
 void MeshBuffer::Draw() const
 {
-	auto context = GetContext();
-	context->IASetPrimitiveTopology(mTopology);
-
-	UINT stride = mVertexSize;
-	UINT offset = 0;
-	context->IASetVertexBuffers(0, 1, &mVertexBuffer, &stride, &offset);
-	if (mIndexBuffer)
+	if (GpuContext* context = GetGpuContext())
 	{
-		context->IASetIndexBuffer(mIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
-		context->DrawIndexed(mIndiceCount, 0, 0);
+		context->Draw({ mVertexBuffer, mIndexBuffer, mVertexSize, 0, mIndexBuffer != nullptr ? mIndiceCount : mVertexCount, mTopology });
 	}
-	else
+}
+
+void MeshBuffer::Draw(uint32_t firstVertex, uint32_t vertexCount) const
+{
+	OMEGAASSERT(firstVertex + vertexCount <= mVertexCount, "[MeshBuffer] There are only %u vertices.", mVertexCount);
+	if (GpuContext* context = GetGpuContext())
 	{
-		context->Draw(mVertexCount, 0);
+		context->Draw({ mVertexBuffer, nullptr, mVertexSize, firstVertex, vertexCount, mTopology });
 	}
 }

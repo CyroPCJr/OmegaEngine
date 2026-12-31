@@ -1,108 +1,106 @@
 #include "pch.h"
-#include "CppUnitTest.h"
+#include <gtest/gtest.h>
 
-using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using namespace Omega::Core;
+
+namespace
+{
+	class Foo
+	{
+	public:
+		int a = 4;
+	};
+}
 
 namespace CoreTest
 {
-	TEST_CLASS(HandleTest)
+	TEST(HandleTest, TestDefaultHandle)
 	{
-	public:
-		class Foo
-		{
-		public:
-			int a = 4;
-		};
+		Handle<Foo> handle;
+		ASSERT_FALSE(handle.IsValid());
+		ASSERT_EQ(handle.Get(), nullptr);
 
-		TEST_METHOD(TestDefaultHandle)
-		{
-			Handle<Foo> handle;
-			Assert::IsFalse(handle.IsValid());
-			Assert::IsNull(handle.Get());
+		HandlePool<Foo> fooPool(1);
+		ASSERT_FALSE(fooPool.IsValid(handle));
+	}
 
-			HandlePool<Foo> fooPool(1);
-			Assert::IsFalse(fooPool.IsValid(handle));
-		}
+	TEST(HandleTest, TestPoolRegister)
+	{
+		HandlePool<Foo> fooPool(1);
+		Foo obj;
 
-		TEST_METHOD(TestPoolRegister)
-		{
-			HandlePool<Foo> fooPool(1);
-			Foo obj;
+		Handle<Foo> handle = fooPool.Register(&obj);
+		ASSERT_TRUE(fooPool.IsValid(handle));
+		ASSERT_TRUE(&obj == fooPool.Get(handle));
+		fooPool.Flush();
+	}
 
-			Handle<Foo> handle = fooPool.Register(&obj);
-			Assert::IsTrue(fooPool.IsValid(handle));
-			Assert::IsTrue(&obj == fooPool.Get(handle));
-			fooPool.Flush();
-		}
+	TEST(HandleTest, TestHandleGet)
+	{
+		HandlePool<Foo> fooPool(1);
+		Foo obj;
 
-		TEST_METHOD(TestHandleGet)
-		{
-			HandlePool<Foo> fooPool(1);
-			Foo obj;
+		Handle<Foo> handle = fooPool.Register(&obj);
+		ASSERT_TRUE(handle.IsValid());
+		ASSERT_TRUE(&obj == handle.Get());
+		fooPool.Flush();
+	}
 
-			Handle<Foo> handle = fooPool.Register(&obj);
-			Assert::IsTrue(handle.IsValid());
-			Assert::IsTrue(&obj == handle.Get());
-			fooPool.Flush();
-		}
+	TEST(HandleTest, TestHandleInvalidate)
+	{
+		HandlePool<Foo> fooPool(1);
+		Foo obj;
 
-		TEST_METHOD(TestHandleInvalidate)
-		{
-			HandlePool<Foo> fooPool(1);
-			Foo obj;
+		Handle<Foo> handle = fooPool.Register(&obj);
+		handle.Invalidate();
 
-			Handle<Foo> handle = fooPool.Register(&obj);
-			handle.Invalidate();
+		ASSERT_FALSE(fooPool.IsValid(handle));
+		ASSERT_EQ(fooPool.Get(handle), nullptr);
+		ASSERT_FALSE(handle.IsValid());
+		ASSERT_EQ(handle.Get(), nullptr);
+		fooPool.Flush();
+	}
 
-			Assert::IsFalse(fooPool.IsValid(handle));
-			Assert::IsNull(fooPool.Get(handle));
-			Assert::IsFalse(handle.IsValid());
-			Assert::IsNull(handle.Get());
-			fooPool.Flush();
-		}
+	TEST(HandleTest, TestHandleCopyGet)
+	{
+		HandlePool<Foo> fooPool(1);
+		Foo obj;
 
-		TEST_METHOD(TestHandleCopyGet)
-		{
-			HandlePool<Foo> fooPool(1);
-			Foo obj;
+		Handle<Foo> handle1 = fooPool.Register(&obj);
+		Handle<Foo> handle2 = handle1;
 
-			Handle<Foo> handle1 = fooPool.Register(&obj);
-			Handle<Foo> handle2 = handle1;
+		ASSERT_TRUE(handle2.IsValid());
+		ASSERT_TRUE(&obj == handle2.Get());
+		fooPool.Flush();
+	}
 
-			Assert::IsTrue(handle2.IsValid());
-			Assert::IsTrue(&obj == handle2.Get());
-			fooPool.Flush();
-		}
+	TEST(HandleTest, TestHandleCopyInvalidate)
+	{
+		HandlePool<Foo> fooPool(1);
+		Foo obj;
 
-		TEST_METHOD(TestHandleCopyInvalidate)
-		{
-			HandlePool<Foo> fooPool(1);
-			Foo obj;
+		Handle<Foo> handle1 = fooPool.Register(&obj);
+		Handle<Foo> handle2 = handle1;
+		handle1.Invalidate();
 
-			Handle<Foo> handle1 = fooPool.Register(&obj);
-			Handle<Foo> handle2 = handle1;
-			handle1.Invalidate();
+		ASSERT_TRUE(handle2.IsValid());
+		ASSERT_TRUE(&obj == handle2.Get());
+		fooPool.Flush();
+	}
 
-			Assert::IsTrue(handle2.IsValid());
-			Assert::IsTrue(&obj == handle2.Get());
-			fooPool.Flush();
-		}
+	TEST(HandleTest, TestPoolUnregister)
+	{
+		HandlePool<Foo> fooPool(1);
+		Foo obj;
 
-		TEST_METHOD(TestPoolUnregister)
-		{
-			HandlePool<Foo> fooPool(1);
-			Foo obj;
+		Handle<Foo> handle1 = fooPool.Register(&obj);
+		Handle<Foo> handle2 = handle1;
 
-			Handle<Foo> handle1 = fooPool.Register(&obj);
-			Handle<Foo> handle2 = handle1;
+		fooPool.Unregister(handle1);
 
-			fooPool.Unregister(handle1);
-
-			Assert::IsFalse(handle1.IsValid());
-			Assert::IsNull(handle1.Get());
-			Assert::IsFalse(handle2.IsValid());
-			Assert::IsNull(handle2.Get());
-		}
-	};
+		ASSERT_FALSE(handle1.IsValid());
+		ASSERT_EQ(handle1.Get(), nullptr);
+		ASSERT_FALSE(handle2.IsValid());
+		ASSERT_EQ(handle2.Get(), nullptr);
+	}
 }

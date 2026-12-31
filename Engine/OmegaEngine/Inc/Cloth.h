@@ -1,5 +1,6 @@
 #pragma once
-#include <OmegaEngine/Inc/Omega.h>
+
+#include "Common.h"
 
 namespace Omega
 {
@@ -30,22 +31,19 @@ namespace Omega
 	private:
 		void InitializeParticles();
 
-		constexpr int GetIndex(int x, int y, int column) noexcept { return (y * column) + x; }
-
 		Settings mSettings;
 
 		Omega::Graphics::MeshPX mMeshPlane;
 		Omega::Graphics::MeshBuffer mMeshBuffer;
 		Omega::Graphics::VertexShader mVertexShader;
 		Omega::Graphics::PixelShader mPixelShader;
-		Omega::Graphics::Texture mTexture;
+		std::optional<Omega::Graphics::Texture> mTexture;
 		Omega::Graphics::Sampler mSampler;
 		Omega::Graphics::ConstantBuffer mConstantBuffer;
 
 		Omega::Graphics::RasterizerState mRasterizer;
 
 		Omega::Physics::PhysicsWorld mPhysicsWorld;
-		//std::vector<std::unique_ptr<Omega::Physics::Particle>> mParticles;
 
 		bool mShowCloth = false;
 		bool mShowTexture = false;

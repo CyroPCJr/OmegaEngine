@@ -18,8 +18,8 @@ namespace Omega::Core
 		using EventHandlerFunc = std::function<void(Args...)>;
 
 		explicit EventHandler(EventHandlerFunc handlerFunc)
-			: mHandlerFunc(std::move(handlerFunc))
-			, mHandlerId(++sNextHandlerId)
+			: mHandlerId(++sNextHandlerId)
+			, mHandlerFunc(std::move(handlerFunc))
 		{}
 
 		void operator()(Args... params) const

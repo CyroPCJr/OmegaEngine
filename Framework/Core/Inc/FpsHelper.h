@@ -26,7 +26,6 @@ namespace Omega::Core
 		std::chrono::steady_clock::time_point mCurrentTime;
 		long long mElapsedTime{ 0 };
 		unsigned int mFrameCount{ 0 };
-		int mPadding{ 0 };
 	};
 
 }

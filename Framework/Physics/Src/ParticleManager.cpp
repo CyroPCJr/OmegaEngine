@@ -10,14 +10,26 @@ ParticleManager::ParticleManager() noexcept(false)
 	mVecConstraints.reserve(20u);
 }
 
-ParticleManager::~ParticleManager() noexcept(false)
+ParticleManager::~ParticleManager()
 {
 	Clear();
 }
 
 std::vector<std::shared_ptr<Particle>> ParticleManager::GetAllParticles() const
 {
-	return mParticlesPool.GetAllObjects();
+	const auto& pool = mParticlesPool.GetAllObjects();
+	std::vector<std::shared_ptr<Particle>> particles;
+	particles.reserve(mParticlesPool.ObjectInUse() + mParticles.size());
+	particles.insert(particles.end(), pool.begin(), pool.begin() + mParticlesPool.ObjectInUse());
+	particles.insert(particles.end(), mParticles.begin(), mParticles.end());
+	return particles;
+}
+
+Particle& ParticleManager::AddParticle(const Omega::Math::Vector3& position)
+{
+	auto& particle = *mParticles.emplace_back(std::make_shared<Particle>());
+	particle.SetPosition(position);
+	return particle;
 }
 
 void ParticleManager::ShotSingleParticles()
@@ -74,6 +86,10 @@ void ParticleManager::ShotTetrahedronParticles()
 
 void ParticleManager::BurstParticles()
 {
+	while (mParticlesPool.ObjectInUse() < mParticlesPool.Size())
+	{
+		mParticlesPool.AcquireObject();
+	}
 	for (auto& particle : mParticlesPool.GetAllObjects())
 	{
 		InitializeParticle(*particle, { -0.5f, 5.0f, 0.0f });
@@ -84,6 +100,7 @@ void ParticleManager::BurstParticles()
 void ParticleManager::Clear() noexcept(false)
 {
 	mParticlesPool.ReleaseAllObjects();
+	mParticles.clear();
 	for (auto& c : mVecConstraints)
 	{
 		c.reset();

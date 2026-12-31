@@ -2,13 +2,36 @@
 
 #include "EventHandler.h"
 #include "TimeUtil.h"
-#include <sstream>
+
+#if !defined(_WIN32)
+#include <csignal>
+#endif
+
+// Lets GCC and Clang check the arguments against the printf-style format
+#if defined(__GNUC__) || defined(__clang__)
+#define OMEGA_PRINTF_FORMAT(formatIndex, firstArg) __attribute__((format(printf, formatIndex, firstArg)))
+#else
+#define OMEGA_PRINTF_FORMAT(formatIndex, firstArg)
+#endif
 
 namespace Omega::Core
 {
 	using DebugLogEvent = Event<const std::string&>;
 	extern DebugLogEvent OnDebugLog;
+
+	// Writes to the debugger output on Windows and to stderr on the other platforms,
+	// then notifies OnDebugLog. Prefer the LOG macro, which is removed from release builds.
+	void DebugLog(const char* format, ...) OMEGA_PRINTF_FORMAT(1, 2);
 }
+
+// Expanded in place, so the debugger stops on the line of the failed assert
+#if defined(_WIN32)
+#define OMEGA_DEBUG_BREAK() __debugbreak()
+#elif defined(__clang__)
+#define OMEGA_DEBUG_BREAK() __builtin_debugtrap()
+#else
+#define OMEGA_DEBUG_BREAK() std::raise(SIGTRAP)
+#endif
 
 #define BEGIN_MACRO do {
 #define END_MACRO } while (false)
@@ -16,52 +39,21 @@ namespace Omega::Core
 #if defined(_DEBUG)
 #define LOG(format, ...)\
 	BEGIN_MACRO\
-		char _buffer[4096]{};\
-		const int _res = _snprintf_s(_buffer, std::size(_buffer), _TRUNCATE, "[%.3f]: "##format##"\n", Omega::Core::TimeUtil::GetTime(), __VA_ARGS__);\
-		OutputDebugStringA(_buffer);\
-		if (_res == -1)\
-		{\
-			OutputDebugStringA("** message truncated **\n");\
-		}\
-		OutputDebugStringA("\n");\
-		Omega::Core::OnDebugLog(_buffer);\
+		Omega::Core::DebugLog("[%.3f]: " format "\n", Omega::Core::TimeUtil::GetTime() __VA_OPT__(,) __VA_ARGS__);\
 	END_MACRO
 
 #define OMEGAASSERT(condition, format, ...)\
 	BEGIN_MACRO\
 		if (!(condition))\
 		{\
-			LOG("%s(%d) "##format, __FILE__, __LINE__, __VA_ARGS__);\
-			DebugBreak();\
+			LOG("%s(%d) " format, __FILE__, __LINE__ __VA_OPT__(,) __VA_ARGS__);\
+			OMEGA_DEBUG_BREAK();\
 		}\
 	END_MACRO
 #else
 #define LOG(format, ...)
 #define OMEGAASSERT(condition, format, ...) do { (void)(sizeof(condition)); } while (false)
 #endif
-
-//#ifdef _DEBUG
-//#define LOG(format, ...) \
-//    do { \
-//        std::ostringstream oss; \
-//        oss << "[" << Omega::Core::TimeUtil::GetTime() << "]: " << __VA_ARGS__ << '\n'; \
-//        OutputDebugStringA(oss.str().c_str()); \
-//        Omega::Core::OnDebugLog(oss.str()); \
-//    } while (false)
-//
-//#define OMEGAASSERT(condition, format, ...) \
-//    do { \
-//        if (!(condition)) \
-//        { \
-//            LOG("%s(%d) "##format, __FILE__, __LINE__, __VA_ARGS__); \
-//            DebugBreak(); \
-//        } \
-//    } while (false)
-//#else
-//#define LOG(format, ...)
-//#define OMEGAASSERT(condition, format, ...) do { (void)(sizeof(condition)); } while (false)
-//#endif
-
 
 /*
 Exemple how to use log

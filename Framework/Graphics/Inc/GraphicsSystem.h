@@ -2,19 +2,28 @@
 
 #include "Colors.h"
 
+#include <SDL3/SDL_gpu.h>
+
+namespace Omega::Core
+{
+	class FpsHelper;
+	class Window;
+}
+
 namespace Omega::Graphics {
 
-	class Omega::Core::FpsHelper;
+	class GpuContext;
 
 	class GraphicsSystem final
 	{
 	public:
-		static void StaticInitialize(HWND window, bool fullscreen);
+		// Returns false, and logs the reason, when the GPU cannot be used
+		static bool StaticInitialize(Core::Window& window, bool fullscreen);
 		static void StaticTerminate();
 		static std::optional<std::reference_wrapper<GraphicsSystem>> Get();
 
 	public:
-		GraphicsSystem() = default;
+		GraphicsSystem();
 		~GraphicsSystem();
 
 		GraphicsSystem(const GraphicsSystem&) = delete;
@@ -23,48 +32,54 @@ namespace Omega::Graphics {
 		GraphicsSystem(GraphicsSystem&&) = delete;
 		GraphicsSystem& operator=(GraphicsSystem&&) = delete;
 
-		void Initialize(HWND window, bool fullscreen);
+		bool Initialize(Core::Window& window, bool fullscreen);
 		void Terminate();
 
-		void BeginRender(Omega::Core::FpsHelper& funcBeginFrame);
-		void EndRender(Omega::Core::FpsHelper& funcEndFrame) const;
+		// The back buffer follows the size of the window at the start of each frame
+		void BeginRender(Core::FpsHelper& funcBeginFrame);
+		void EndRender(Core::FpsHelper& funcEndFrame);
+
+		// Draws to the back buffer again, after a RenderTarget
+		void ResetRenderTarget();
 
 		void ToggleFullscreen();
-		void Resize(uint32_t width, uint32_t height);
-
-		void ResetRenderTarget();
-		void ResetViewport();
 
 		void SetClearColor(const Color& clearColor) noexcept { mClearColor = clearColor; }
-		void SetVSync(bool vSync) noexcept { mVSync = vSync ? 1u : 0u; }
+		void SetVSync(bool vSync);
 
-		uint32_t GetBackBufferWidth() const noexcept;
-		uint32_t GetBackBufferHeight() const noexcept;
+		// In pixels, which on some screens are more than the size of the window
+		uint32_t GetBackBufferWidth() const noexcept { return mWidth; }
+		uint32_t GetBackBufferHeight() const noexcept { return mHeight; }
+
+		// Waits for the GPU and returns the last frame, as RGBA rows from the top. Meant for tests and screenshots.
+		std::vector<uint32_t> ReadBackBuffer() const;
+
+		// For code that calls SDL. Outside of BeginRender and EndRender there is no command buffer.
+		// The same format as the windows in Metal, Direct3D 12 and Vulkan, so the debug UI can also draw in its own windows.
+		static constexpr SDL_GPUTextureFormat BACK_BUFFER_FORMAT = SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM;
+		SDL_GPUDevice* GetDevice() const noexcept { return mDevice; }
+		SDL_GPUTexture* GetBackBuffer() const noexcept { return mBackBuffer; }
+		SDL_GPUCommandBuffer* GetCommands();
 
 	private:
-		static LRESULT CALLBACK GraphicsSystemMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+		friend GpuContext* GetGpuContext();
 
-		friend ID3D11Device* GetDevice();
-		friend ID3D11DeviceContext* GetContext();
+		bool ResizeBackBuffer();
+		void ReleaseBackBuffer();
+		void Present();
 
-		void SetupRenderTargetView();
+		SDL_Window* mWindow = nullptr;
+		SDL_GPUDevice* mDevice = nullptr;
+		std::unique_ptr<GpuContext> mContext;
 
-		// memory device pointer
-		ID3D11Device* mD3DDevice = nullptr;
-		ID3D11DeviceContext* mImmediateContext = nullptr;
-
-		// Interface DirectX Graphics Infrastructure
-		IDXGISwapChain* mSwapChain = nullptr;
-		ID3D11RenderTargetView* mRenderTargetView = nullptr;
-
-		ID3D11Texture2D* mDepthStencilBuffer = nullptr;
-		ID3D11DepthStencilView* mDepthStencilView = nullptr;
-
-		DXGI_SWAP_CHAIN_DESC mSwapChainDesc{};
-		D3D11_VIEWPORT mViewport{};
+		// The frame is drawn here and then copied to the window. This way it can also be read back,
+		// and it has the same format on every system.
+		SDL_GPUTexture* mBackBuffer = nullptr;
+		SDL_GPUTexture* mDepthBuffer = nullptr;
+		uint32_t mWidth = 0;
+		uint32_t mHeight = 0;
 
 		Color mClearColor{ Colors::White };
-		UINT mVSync{ 1u };
 	};
 
 }

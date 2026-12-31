@@ -1,8 +1,9 @@
 #pragma once
 
+#include "Component.h"
+
 namespace Omega
 {
-	class Component;
 	class GameObject;
 	class GameWorld;
 
@@ -13,9 +14,11 @@ namespace Omega
 	class GameObject final
 	{
 	public:
-		META_CLASS_DECLARE
+		// META_CLASS_DECLARE without the virtual, because no class can derive from this one
+		static const Core::Meta::MetaClass* StaticGetMetaClass();
+		const Core::Meta::MetaClass* GetMetaClass() const { return StaticGetMetaClass(); }
 
-			GameObject() noexcept = default;
+		GameObject() noexcept = default;
 		//copy constructor
 		GameObject(const GameObject&) = delete;
 		//copy assigment
@@ -78,6 +81,5 @@ namespace Omega
 		GameWorld* mWorld = nullptr;
 		GameObjectHandle mHandle;
 		bool mInitialized = false;
-		char padding[3]{};
 	};
 }

@@ -17,10 +17,9 @@
 
 // Plataform headers
 #include "Window.h"
-#include "WindowMessageHandler.h"
 
 // Util headers
 #include "DebugUtil.h"
-#include "DialogBoxUtil.h"
+#include "FileUtil.h"
 #include "TimeUtil.h"
 #include "FpsHelper.h"

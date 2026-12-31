@@ -1,35 +1,76 @@
 #include "Precompiled.h"
 #include "Texture.h"
-#include "D3DUtil.h"
-#include <DirectXTK/Inc/WICTextureLoader.h>
 
-using namespace Microsoft::WRL;
+#include "GpuContext.h"
+
+#include <SDL3/SDL.h>
+
+#define STB_IMAGE_IMPLEMENTATION
+#define STB_IMAGE_STATIC
+#define STBI_NO_STDIO
+#include <stb_image.h>
+
 using namespace Omega::Graphics;
 
 Texture::Texture(const std::filesystem::path& fileName)
 {
-	const HRESULT hr = DirectX::CreateWICTextureFromFile(GetDevice(), GetContext(), fileName.c_str(), nullptr, &*mShaderResourceView.GetAddressOf());
-	OMEGAASSERT(SUCCEEDED(hr), "Failed to load texture %ls.", fileName.c_str());
+	GpuContext* context = GetGpuContext();
+	if (context == nullptr)
+	{
+		return;
+	}
 
-	// Cache the texture dimensions
-	ComPtr<ID3D11Resource> resource;
-	mShaderResourceView->GetResource(resource.GetAddressOf());
+	// SDL reads the path as UTF-8 on every system
+	const std::u8string path = fileName.u8string();
+	const char* name = reinterpret_cast<const char*>(path.c_str());
 
-	ComPtr<ID3D11Texture2D> texture;
-	resource.As(&texture);
-	D3D11_TEXTURE2D_DESC desc{};
-	texture->GetDesc(&desc);
+	size_t fileSize = 0;
+	void* file = SDL_LoadFile(name, &fileSize);
+	if (file == nullptr)
+	{
+		LogGpuError("Failed to load a texture");
+		return;
+	}
 
-	mWidth = desc.Width;
-	mHeight = desc.Height;
+	int width = 0;
+	int height = 0;
+	stbi_uc* pixels = stbi_load_from_memory(static_cast<const stbi_uc*>(file), static_cast<int>(fileSize), &width, &height, nullptr, STBI_rgb_alpha);
+	SDL_free(file);
+	if (pixels == nullptr)
+	{
+		SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[Texture] Failed to read %s: %s", name, stbi_failure_reason());
+		return;
+	}
+
+	mTexture.reset(context->CreateTexture(pixels, static_cast<uint32_t>(width), static_cast<uint32_t>(height), true));
+	stbi_image_free(pixels);
+	if (mTexture != nullptr)
+	{
+		mWidth = static_cast<uint32_t>(width);
+		mHeight = static_cast<uint32_t>(height);
+	}
+}
+
+void Texture::Deleter::operator()(SDL_GPUTexture* texture) const noexcept
+{
+	if (GpuContext* context = GetGpuContext())
+	{
+		context->Release(texture);
+	}
 }
 
 void Texture::BindPS(uint32_t slot) const
 {
-	GetContext()->PSSetShaderResources(slot, 1u, mShaderResourceView.GetAddressOf());
+	if (GpuContext* context = GetGpuContext())
+	{
+		context->pixelStage.textures.at(slot) = mTexture.get();
+	}
 }
 
 void Texture::BindVS(uint32_t slot) const
 {
-	GetContext()->VSSetShaderResources(slot, 1u, mShaderResourceView.GetAddressOf());
+	if (GpuContext* context = GetGpuContext())
+	{
+		context->vertexStage.textures.at(slot) = mTexture.get();
+	}
 }

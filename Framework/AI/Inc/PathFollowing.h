@@ -35,8 +35,6 @@ namespace Omega::AI
 
 		WayPoints mWayPoints{};
 		CurrentWayPoints::iterator mCurrentWaypoint = mWayPoints.begin();
-		unsigned int mNumWaypoints = 0;
-		float radius = 10.0f;
 		bool mIsLooped = false;
 	};
 

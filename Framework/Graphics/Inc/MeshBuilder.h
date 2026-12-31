@@ -19,5 +19,8 @@ namespace Omega::Graphics
 		static Mesh CreatePlane(float size, uint32_t row = 16, uint32_t column = 16);
 
 		static void ComputeNormals(Mesh& mesh);
+
+		// The same mesh without bone weights, for the shaders that also draw models with bones, such as Standard.fx
+		static SkinnedMesh ToSkinnedMesh(const Mesh& mesh);
 	};
 }

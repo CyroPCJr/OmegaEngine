@@ -22,10 +22,10 @@ void MeshIO::Write(FILE* file, const SkinnedMesh& mesh, bool binary)
 	}
 	else
 	{
-		fprintf_s(file, "VerticesCount: %d\n", static_cast<uint32_t>(mesh.vertices.size()));
+		fprintf(file, "VerticesCount: %d\n", static_cast<uint32_t>(mesh.vertices.size()));
 		for (auto& vertex : mesh.vertices)
 		{
-			fprintf_s(file, "%f %f %f %f %f %f %f %f %f %f %f %d %d %d %d %f %f %f %f\n",
+			fprintf(file, "%f %f %f %f %f %f %f %f %f %f %f %d %d %d %d %f %f %f %f\n",
 				vertex.position.x, vertex.position.y, vertex.position.z,
 				vertex.normal.x, vertex.normal.y, vertex.normal.z,
 				vertex.tangent.x, vertex.tangent.y, vertex.tangent.z,
@@ -35,10 +35,10 @@ void MeshIO::Write(FILE* file, const SkinnedMesh& mesh, bool binary)
 		}
 
 		uint32_t indicesSize = static_cast<uint32_t>(mesh.indices.size());
-		fprintf_s(file, "IndexCount: %d\n", indicesSize);
+		fprintf(file, "IndexCount: %d\n", indicesSize);
 		for (uint32_t i = 0; i < indicesSize; i += 3)
 		{
-			fprintf_s(file, "%i %i %i\n",
+			fprintf(file, "%i %i %i\n",
 				mesh.indices[i + 0],
 				mesh.indices[i + 1],
 				mesh.indices[i + 2]);
@@ -48,79 +48,74 @@ void MeshIO::Write(FILE* file, const SkinnedMesh& mesh, bool binary)
 
 }
 
-void MeshIO::Read(FILE* file, SkinnedMesh& mesh, bool binary)
+bool MeshIO::Read(FILE* file, SkinnedMesh& mesh, bool binary)
 {
-	// to read in binary
-	//fread_s()
-	if (binary) //TODO: Testing area
+	// The vectors grow while there is data, so a wrong count cannot ask for all the memory
+	uint32_t numVertices = 0;
+	if (fscanf(file, "VerticesCount: %u\n", &numVertices) != 1) return false;
+	mesh.vertices.clear();
+	for (uint32_t i = 0; i < numVertices; ++i)
 	{
-		uint32_t numVertices = 0;
-		fscanf_s(file, "VerticesCount: %d\n", &numVertices);
-		mesh.vertices.resize(numVertices);
-		for (auto& v : mesh.vertices)
+		BoneVertex v;
+		if (binary) //TODO: Testing area
 		{
-			fread_s(&v, sizeof(Vertex), numVertices, 1, file);
+			if (fread(&v, sizeof(Vertex), 1, file) != 1) return false;
 		}
-
-		uint32_t numIndices = 0;
-		fscanf_s(file, "IndexCount: %d\n", &numIndices);
-		mesh.indices.resize(numIndices);
-		for (uint32_t i = 0; i < numIndices; i += 3)
+		else if (fscanf(file, "%f %f %f %f %f %f %f %f %f %f %f %d %d %d %d %f %f %f %f\n",
+			&v.position.x, &v.position.y, &v.position.z,
+			&v.normal.x, &v.normal.y, &v.normal.z,
+			&v.tangent.x, &v.tangent.y, &v.tangent.z,
+			&v.texcoord.x, &v.texcoord.y,
+			&v.boneIndices[0], &v.boneIndices[1], &v.boneIndices[2], &v.boneIndices[3],
+			&v.boneWeights[0], &v.boneWeights[1], &v.boneWeights[2], &v.boneWeights[3]) != 19)
 		{
-			fread_s(&mesh.indices[i + 0], sizeof(uint32_t), numIndices, 1, file);
-			fread_s(&mesh.indices[i + 1], sizeof(uint32_t), numIndices, 1, file);
-			fread_s(&mesh.indices[i + 2], sizeof(uint32_t), numIndices, 1, file);
+			return false;
 		}
-
+		mesh.vertices.push_back(v);
 	}
-	else
+
+	uint32_t numIndices = 0;
+	if (fscanf(file, "IndexCount: %u\n", &numIndices) != 1 || numIndices % 3 != 0) return false;
+	mesh.indices.clear();
+	for (uint32_t i = 0; i < numIndices; i += 3)
 	{
-		uint32_t numVertices = 0;
-		fscanf_s(file, "VerticesCount: %d\n", &numVertices);
-		mesh.vertices.resize(numVertices);
-		for (auto& v : mesh.vertices)
+		std::array<uint32_t, 3> triangle{};
+		if (binary)
 		{
-			fscanf_s(file, "%f %f %f %f %f %f %f %f %f %f %f %d %d %d %d %f %f %f %f\n",
-				&v.position.x, &v.position.y, &v.position.z,
-				&v.normal.x, &v.normal.y, &v.normal.z,
-				&v.tangent.x, &v.tangent.y, &v.tangent.z,
-				&v.texcoord.x, &v.texcoord.y,
-				&v.boneIndices[0], &v.boneIndices[1], &v.boneIndices[2], &v.boneIndices[3],
-				&v.boneWeights[0], &v.boneWeights[1], &v.boneWeights[2], &v.boneWeights[3]);
+			if (fread(triangle.data(), sizeof(uint32_t), 3, file) != 3) return false;
+		}
+		else if (fscanf(file, "%u %u %u\n", &triangle[0], &triangle[1], &triangle[2]) != 3)
+		{
+			return false;
 		}
 
-		uint32_t numIndices = 0;
-		fscanf_s(file, "IndexCount: %d\n", &numIndices);
-		mesh.indices.resize(numIndices);
-		for (uint32_t i = 0; i < numIndices; i += 3)
+		for (const uint32_t index : triangle)
 		{
-			uint32_t a, b, c;
-			fscanf_s(file, "%i %i %i\n", &a, &b, &c);
-			mesh.indices[i + 0] = a;
-			mesh.indices[i + 1] = b;
-			mesh.indices[i + 2] = c;
+			if (index >= numVertices) return false;
+			mesh.indices.push_back(index);
 		}
 	}
+	return true;
 }
 
 void MeshIO::Write(FILE* file, const Material& material)
 {
-	fprintf_s(file, "Ambient: %f %f %f %f\n",
+	fprintf(file, "Ambient: %f %f %f %f\n",
 		material.ambient.x, material.ambient.y, material.ambient.z, material.ambient.w);
-	fprintf_s(file, "Diffuse: %f %f %f %f\n",
+	fprintf(file, "Diffuse: %f %f %f %f\n",
 		material.diffuse.x, material.diffuse.y, material.diffuse.z, material.diffuse.w);
-	fprintf_s(file, "Specular: %f %f %f %f\n",
+	fprintf(file, "Specular: %f %f %f %f\n",
 		material.specular.x, material.specular.y, material.specular.z, material.specular.w);
-	fprintf_s(file, "Power: %f\n", material.power);
+	fprintf(file, "Power: %f\n", material.power);
 }
 
-void MeshIO::Read(FILE* file, Material& material)
+bool MeshIO::Read(FILE* file, Material& material)
 {
-	fscanf_s(file, "Ambient: %f %f %f %f\n",
-		&material.ambient.x, &material.ambient.y, &material.ambient.z, &material.ambient.w);
-	fscanf_s(file, "Diffuse: %f %f %f %f\n",
-		&material.diffuse.x, &material.diffuse.y, &material.diffuse.z, &material.diffuse.w);
-	fscanf_s(file, "Specular: %f %f %f %f\n",
-		&material.specular.x, &material.specular.y, &material.specular.z, &material.specular.w);
-	fscanf_s(file, "Power: %f\n", &material.power);
+	return fscanf(file, "Ambient: %f %f %f %f\n",
+			&material.ambient.x, &material.ambient.y, &material.ambient.z, &material.ambient.w) == 4
+		&& fscanf(file, "Diffuse: %f %f %f %f\n",
+			&material.diffuse.x, &material.diffuse.y, &material.diffuse.z, &material.diffuse.w) == 4
+		&& fscanf(file, "Specular: %f %f %f %f\n",
+			&material.specular.x, &material.specular.y, &material.specular.z, &material.specular.w) == 4
+		&& fscanf(file, "Power: %f\n", &material.power) == 1;
 }

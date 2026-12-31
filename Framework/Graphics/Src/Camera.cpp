@@ -103,7 +103,7 @@ Math::Matrix4 Omega::Graphics::Camera::GetOrthoGraphiMatrix(float width, float h
 	const float h = height;
 	const float zf = mFarPlane;
 	const float zn = mNearPlane;
-	return 
+	return
 	{
 	    2.0f / w, 0.0f,   0.0f,         0.0f,
 		0.0f,     2.0f/h, 0.0f,         0.0f,
@@ -135,4 +135,4 @@ Math::Matrix4 Camera::GetPerspectiveMatrix() const
 		0.0f, 0.0f, d,       1.0f,
 		0.0f, 0.0f, -zn * d, 0.0f
 	};
-}
+}

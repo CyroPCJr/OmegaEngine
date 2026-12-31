@@ -9,7 +9,7 @@ namespace Omega::Core::Meta
 	const MetaType* GetMetaType();
 
 	template<class DataType>
-	void Deserialize(void* instance, const rapidjson::Value& value)
+	void Deserialize([[maybe_unused]] void* instance, [[maybe_unused]] const rapidjson::Value& value)
 	{
 		static_assert(sizeof(DataType) == -1,"No specialization for deserializing this type.");
 	}
@@ -20,6 +20,7 @@ namespace Omega::Core::Meta
 		inline const MetaType* GetMetaTypeImpl(DataType*)
 		{
 			static_assert(sizeof(DataType) == -1, "No MetaType found for this type.");
+			return nullptr;
 		}
 
 		template<class DataType>

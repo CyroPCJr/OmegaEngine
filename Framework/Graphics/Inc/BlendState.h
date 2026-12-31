@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Common.h"
+
 namespace Omega::Graphics
 {
 	class BlendState
@@ -19,7 +21,7 @@ namespace Omega::Graphics
 		};
 
 		BlendState() = default;
-		~BlendState();
+		~BlendState() = default;
 
 		BlendState(const BlendState&) = delete;
 		BlendState& operator=(const BlendState&) = delete;
@@ -30,6 +32,6 @@ namespace Omega::Graphics
 		void Bind() const;
 
 	private:
-		ID3D11BlendState* mBlendState = nullptr;
+		Mode mMode = Mode::Opaque;
 	};
-}
+}

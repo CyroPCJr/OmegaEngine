@@ -44,6 +44,5 @@ namespace Omega::Core::Meta
 		const std::string mName;
 		const Category mCategory;
 		const size_t mSize;
-		const size_t mPadding{ 0 };
 	};
 }

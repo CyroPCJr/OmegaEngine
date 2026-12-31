@@ -1,0 +1,75 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }} ${{ matrix.build_type }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, ubuntu-26.04, windows-2025-vs2026]
+        build_type: [Debug, Release]
+        include:
+          - { os: macos-26, name: macOS arm64 }
+          - { os: ubuntu-26.04, name: Linux x64 }
+          - { os: windows-2025-vs2026, name: Windows x64 }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # Assimp, SDL and the shader tools are built from source, which takes minutes.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.conan2/p
+          key: conan-${{ matrix.os }}-${{ matrix.build_type }}-${{ hashFiles('conanfile.py') }}
+
+      - name: Install dependencies
+        run: |
+          pip install "conan>=2.36,<3"
+          conan profile detect
+          conan install . -s build_type=${{ matrix.build_type }} -s compiler.cppstd=23 --build=missing -c tools.system.package_manager:mode=install -c tools.system.package_manager:sudo=True
+
+      # A Vulkan driver that runs on the CPU, to draw in the tests
+      - name: Install Vulkan (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+
+      - name: Select preset
+        shell: bash
+        run: echo "PRESET=$(echo '${{ matrix.build_type }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
+
+      - name: Build (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: |
+          cmake --preset "$PRESET"
+          cmake --build --preset "$PRESET"
+
+      # conanbuild.bat loads the MSVC environment that Ninja needs.
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call build\${{ matrix.build_type }}\generators\conanbuild.bat || exit /b 1
+          cmake --preset %PRESET% || exit /b 1
+          cmake --build --preset %PRESET% || exit /b 1
+
+      - name: Test
+        env:
+          OMEGA_REQUIRE_GPU: 1
+        run: ctest --preset ${{ env.PRESET }}
