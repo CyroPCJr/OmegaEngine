@@ -131,6 +131,7 @@ Open the folder and install the recommended extensions. Run the task `Conan: ins
 #### Math
 * Linear Algebra: Vector2, Vector3, Vector4, Matrix3, Matrix4, Quaternion and Perlin Noise.
 * Geometry: AABB, OBB, Ray, Sphere, Circle, Line Segment, Rectangle, Plane and Frustum.
+* Collision tests in 3D: `Intersect` for a ray, a sphere, an AABB or an OBB against a sphere, an AABB or an OBB.
 * Implemented `EngineMath` as helper class to support all functionality such geometry intersections and helper function for linear algebra.
 
 #### Physics

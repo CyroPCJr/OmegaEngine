@@ -502,6 +502,20 @@ namespace Omega::Math
 	bool Intersect(const Frustum& frustum, const Sphere& sphere);
 	bool Intersect(const Frustum& frustum, const AABB& aabb);
 
+	// The distance goes from the origin of the ray to where it enters the shape, in lengths of the direction. It is zero
+	// when the ray starts inside, and it does not change when there is no hit.
+	bool Intersect(const Ray& ray, const AABB& aabb, float& distance);
+	bool Intersect(const Ray& ray, const OBB& obb, float& distance);
+	bool Intersect(const Ray& ray, const Sphere& sphere, float& distance);
+
+	// Shapes that only touch each other also count
+	bool Intersect(const Sphere& s0, const Sphere& s1);
+	bool Intersect(const Sphere& sphere, const AABB& aabb);
+	bool Intersect(const Sphere& sphere, const OBB& obb);
+	bool Intersect(const AABB& b0, const AABB& b1);
+	bool Intersect(const AABB& aabb, const OBB& obb);
+	bool Intersect(const OBB& b0, const OBB& b1);
+
 	bool GetContactPoint(const Ray& ray, const OBB& obb, Vector3& point, Vector3& normal);
 
 	bool PointInRect(const Vector2& point, const Rect& rect) noexcept;
