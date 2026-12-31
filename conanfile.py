@@ -7,7 +7,8 @@ from conan.tools.cmake import CMakeDeps, CMakeToolchain, cmake_layout
 class OmegaEngineRecipe(ConanFile):
     name = "omegaengine"
     settings = "os", "compiler", "build_type", "arch"
-    # Turned off because each one brings other libraries. Without Wayland, SDL uses
+    # Turned off because each one brings other libraries. The sound comes from miniaudio, which
+    # uses the libraries of the system without building them. Without Wayland, SDL uses
     # XWayland on the Linux desktops that no longer have X11.
     default_options = {
         "assimp/*:with_3mf_exporter": False,
@@ -31,6 +32,7 @@ class OmegaEngineRecipe(ConanFile):
         self.requires("rapidjson/cci.20250205", force=True)
         self.requires("sdl/3.4.16")
         self.requires("imgui/1.93.1-docking")
+        self.requires("miniaudio/0.11.26")
         self.requires("stb/cci.20230920")  # the version that Assimp uses
 
     def build_requirements(self):

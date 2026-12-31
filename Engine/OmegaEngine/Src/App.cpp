@@ -7,6 +7,7 @@
 #include <SDL3/SDL_stdinc.h>
 
 using namespace Omega;
+using namespace Omega::Audio;
 using namespace Omega::Core;
 using namespace Omega::Input;
 
@@ -45,9 +46,18 @@ void App::Run(const AppConfig& appConfig)
 	Omega::Core::FpsHelper fpsCounter;
 	InputSystem::StaticInitialize(mWindow);
 
+	// Initialize the audio system. It also works without a sound device.
+	if (!AudioSystem::StaticInitialize())
+	{
+		InputSystem::StaticTerminate();
+		mWindow.Terminate();
+		return;
+	}
+
 	// Initialize the graphics system
 	if (!AppGraphics::Initialize(mWindow))
 	{
+		AudioSystem::StaticTerminate();
 		InputSystem::StaticTerminate();
 		mWindow.Terminate();
 		return;
@@ -114,6 +124,7 @@ void App::Terminate()
 	mCurrentState->Terminate();
 
 	AppGraphics::Terminate();
+	AudioSystem::StaticTerminate();
 	InputSystem::StaticTerminate();
 	mWindow.Terminate();
 }

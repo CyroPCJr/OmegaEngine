@@ -42,6 +42,13 @@ add_executable(AITest
 )
 target_link_libraries(AITest PRIVATE Omega::AI GTest::gtest)
 
+add_executable(AudioTest
+	TestMain.cpp
+	AudioTest/AudioSystemTest.cpp
+)
+target_link_libraries(AudioTest PRIVATE Omega::Audio GTest::gtest)
+target_compile_definitions(AudioTest PRIVATE OMEGA_ASSETS_DIR="${PROJECT_SOURCE_DIR}/Assets")
+
 add_executable(InputTest
 	TestMain.cpp
 	InputTest/InputActionMapTest.cpp
@@ -98,6 +105,7 @@ gtest_discover_tests(CoreTest ${DISCOVERY} PROPERTIES TIMEOUT 60 ${NO_SCREEN})
 gtest_discover_tests(MathTest ${DISCOVERY} PROPERTIES TIMEOUT 60)
 gtest_discover_tests(PhysicsTest ${DISCOVERY} PROPERTIES TIMEOUT 60)
 gtest_discover_tests(AITest ${DISCOVERY} PROPERTIES TIMEOUT 60)
+gtest_discover_tests(AudioTest ${DISCOVERY} PROPERTIES TIMEOUT 60)
 gtest_discover_tests(InputTest ${DISCOVERY} PROPERTIES TIMEOUT 60 ${NO_SCREEN})
 gtest_discover_tests(EngineTest ${DISCOVERY} PROPERTIES TIMEOUT 60 ${GPU_WITHOUT_SCREEN})
 gtest_discover_tests(GraphicsTest ${DISCOVERY} PROPERTIES TIMEOUT 60 FIXTURES_REQUIRED ConvertedModel ${GPU_WITHOUT_SCREEN})
