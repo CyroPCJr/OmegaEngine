@@ -20,15 +20,18 @@ namespace Omega::AI
 		}
 
 	protected:
-		template <class GoalType, class = std::void_t<std::is_base_of<Goal<AgentType>, GoalType>>>
-		void AddSubgoal()
+		// The new subgoal goes to the front, so it is processed first.
+		// The arguments go to its constructor, after the agent.
+		template <class GoalType, class... Args>
+		void AddSubgoal(Args&&... args)
 		{
-			mSubgoals.push_front(std::make_unique<GoalType>());
+			static_assert(std::is_base_of_v<Goal<AgentType>, GoalType>, "[GoalComposite] Can only add goals for AgentType.");
+			mSubgoals.push_front(std::make_unique<GoalType>(this->mAgent, std::forward<Args>(args)...));
 		}
 
 		void RemoveAllSubgoals()
 		{
-			for (auto goal : mSubgoals)
+			for (auto& goal : mSubgoals)
 				goal->Terminate();
 			mSubgoals.clear();
 		}
@@ -38,8 +41,8 @@ namespace Omega::AI
 			// Remove all completed goals
 			while (!mSubgoals.empty())
 			{
-				auto goal = mSubgoals.front();
-				if (goal->mStatus != Status::Completed && goal->mStatus != Status::Failed)
+				auto& goal = mSubgoals.front();
+				if (goal->GetStatus() != Status::Completed && goal->GetStatus() != Status::Failed)
 					break;
 
 				goal->Terminate();

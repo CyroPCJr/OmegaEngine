@@ -17,10 +17,11 @@ namespace Omega::AI
 			: mAgent(agent)
 		{}
 
-		template <class NewStrategyType, class = std::void_t<std::is_base_of<StrategyType, NewStrategyType>>>
+		template <class NewStrategyType>
 		void AddStrategy()
 		{
-			mStrategies.push_back(std::make_unique<NewStrategyType>);
+			static_assert(std::is_base_of_v<StrategyType, NewStrategyType>, "[DecisionModule] Can only add strategies for AgentType.");
+			mStrategies.push_back(std::make_unique<NewStrategyType>());
 		}
 
 		void Update()
@@ -40,13 +41,13 @@ namespace Omega::AI
 			float mostDesirable = 0.0f;
 
 			// Find the most desirable strategy
-			for (auto strategy : mStrategies)
+			for (const auto& strategy : mStrategies)
 			{
-				float desirability = strategy->CalculateDesirability();
+				float desirability = strategy->CalculateDesirability(mAgent);
 				if (desirability > mostDesirable)
 				{
 					mostDesirable = desirability;
-					bestStrategy = strategy;
+					bestStrategy = strategy.get();
 				}
 			}
 
@@ -61,8 +62,7 @@ namespace Omega::AI
 					mCurrentGoal->Terminate();
 
 				// Set new goal
-				if (mCurrentStrategy)
-					mCurrentGoal = mCurrentStrategy->CreateGoal();
+				mCurrentGoal = mCurrentStrategy ? mCurrentStrategy->CreateGoal(mAgent) : nullptr;
 			}
 		}
 

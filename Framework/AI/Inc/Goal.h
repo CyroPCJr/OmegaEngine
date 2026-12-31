@@ -15,11 +15,13 @@ namespace Omega::AI
 		virtual ~Goal() = default;
 		
 		virtual Status Process() = 0;
+		virtual void Terminate() = 0;
+
+		Status GetStatus() const noexcept { return mStatus; }
 
 	protected:
 		virtual void Activate() = 0;
-		virtual void Terminate() = 0;
-		
+
 		void ActivateIfInactive()
 		{
 			if (mStatus == Status::Inactive)
