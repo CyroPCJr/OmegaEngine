@@ -25,6 +25,7 @@ private:
 
 	Omega::Graphics::Camera mCamera;
 	Omega::Physics::PhysicsWorld mPhysicsWorld;
+	Omega::Physics::PhysicsWorld::Settings mPhysicsSettings;
 	Omega::Math::RandomHelper mRandomHelper;
 
 	Omega::Cloth mClothBrazilFlag;

@@ -19,12 +19,11 @@ void GameState::Initialize()
 	mCamera.SetLookAt({ 0.0f, 0.0f, 0.0f });
 
 	// Physics World settings
-	PhysicsWorld::Settings settings;
-	settings.gravity = { 0.0f, -9.8f, 0.0f };
-	settings.timeStep = 1.0f / 60.0f;
-	settings.drag = 0.3f;
-	settings.iterations = 1;
-	mPhysicsWorld.Initilize(settings);
+	mPhysicsSettings.gravity = { 0.0f, -9.8f, 0.0f };
+	mPhysicsSettings.timeStep = 1.0f / 60.0f;
+	mPhysicsSettings.drag = 0.3f;
+	mPhysicsSettings.iterations = 1;
+	mPhysicsWorld.Initilize(mPhysicsSettings);
 	mPhysicsWorld.AddStaticPlane(Plane{ Vector3::YAxis, 0.0f });
 	mPhysicsWorld.AddStaticOBB({ Quaternion::RotationAxis(Vector3::ZAxis, 10.0f * Constants::DegToRad), {5.0f, 4.0f, 0.0f}, { 4.0f, 0.5f,5.0f } });
 	mPhysicsWorld.AddStaticOBB({ Quaternion::RotationAxis(Vector3::ZAxis, -10.0f * Constants::DegToRad), { -5.0f, 8.f, 0.0f}, { 4.0f, 0.2f,5.0f } });
@@ -114,6 +113,11 @@ void GameState::DebugUI()
 		mVecFrames.push_back(fps);
 	}
 	ImGui::PlotLines("##Frames", mVecFrames.data(), static_cast<int>(mVecFrames.size()), 0, nullptr, 0.0f, 300.0f, ImVec2(250, 30));
+
+	if (ImGui::Checkbox("Particles collide with each other", &mPhysicsSettings.particleCollision))
+	{
+		mPhysicsWorld.Initilize(mPhysicsSettings);
+	}
 
 	if (ImGui::Button("Particles!"))
 	{

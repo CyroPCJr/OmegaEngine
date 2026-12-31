@@ -215,4 +215,134 @@ namespace PhysicsTest
 			ASSERT_LE(particle->position.y, 3.0f) << "step " << i;
 		}
 	}
+
+	class ParticleCollisionTest : public PhysicsWorldTest
+	{
+	protected:
+		void SetUp() override
+		{
+			UseSettings({ 0.0f, 0.0f, 0.0f });
+		}
+
+		void UseSettings(const Math::Vector3& gravity, int iterations = 1)
+		{
+			PhysicsWorld::Settings settings;
+			settings.timeStep = kTimeStep;
+			settings.gravity = gravity;
+			settings.iterations = iterations;
+			settings.particleCollision = true;
+			mWorld.Initilize(settings);
+		}
+
+		std::shared_ptr<Particle> AddMovingParticle(float x, float speed, float invMass)
+		{
+			const auto particle = AddParticle({ x, 0.0f, 0.0f });
+			particle->SetVelocity({ speed, 0.0f, 0.0f });
+			particle->invMass = invMass;
+			return particle;
+		}
+
+		static float GetSpeed(const Particle& particle)
+		{
+			return particle.position.x - particle.lastPosition.x;
+		}
+	};
+
+	TEST_F(ParticleCollisionTest, EqualParticlesExchangeVelocities)
+	{
+		const auto particleA = AddMovingParticle(-2.0f, 0.1f, 1.0f);
+		const auto particleB = AddMovingParticle(2.0f, 0.0f, 1.0f);
+		Step(40);
+		EXPECT_NEAR(GetSpeed(*particleA), 0.0f, 0.0001f);
+		EXPECT_NEAR(GetSpeed(*particleB), 0.1f, 0.0001f);
+		EXPECT_GE(particleB->position.x - particleA->position.x, 2.0f);
+	}
+
+	TEST_F(ParticleCollisionTest, LessBounceKeepsMomentumOfDifferentMasses)
+	{
+		const auto heavy = AddMovingParticle(-2.0f, 0.1f, 0.25f); // mass 4
+		const auto light = AddMovingParticle(2.0f, -0.05f, 1.0f);
+		light->bounce = 0.0f;
+		Step(40);
+		// Without bounce they move together: (4 * 0.1 - 0.05) / 5
+		EXPECT_NEAR(GetSpeed(*heavy), 0.07f, 0.0001f);
+		EXPECT_NEAR(GetSpeed(*light), 0.07f, 0.0001f);
+	}
+
+	TEST_F(ParticleCollisionTest, ParticleWithInfiniteMassDoesNotMove)
+	{
+		const auto wall = AddMovingParticle(0.0f, 0.0f, 0.0f);
+		const auto particle = AddMovingParticle(-3.0f, 0.1f, 1.0f);
+		Step(30);
+		EXPECT_FLOAT_EQ(wall->position.x, 0.0f);
+		EXPECT_NEAR(GetSpeed(*particle), -0.1f, 0.0001f);
+
+		const auto otherWall = AddMovingParticle(0.5f, 0.0f, 0.0f); // overlaps the first one
+		Step(1);
+		EXPECT_FLOAT_EQ(wall->position.x, 0.0f);
+		EXPECT_FLOAT_EQ(otherWall->position.x, 0.5f);
+	}
+
+	TEST_F(ParticleCollisionTest, IsOffByDefault)
+	{
+		PhysicsWorld::Settings settings;
+		settings.gravity = Math::Vector3::Zero;
+		mWorld.Initilize(settings);
+		const auto particleA = AddParticle({ 0.0f, 0.0f, 0.0f });
+		const auto particleB = AddParticle({ 0.5f, 0.0f, 0.0f });
+		Step(10);
+		EXPECT_FLOAT_EQ(particleA->position.x, 0.0f);
+		EXPECT_FLOAT_EQ(particleB->position.x, 0.5f);
+	}
+
+	TEST_F(ParticleCollisionTest, StackOfParticlesStaysApart)
+	{
+		UseSettings({ 0.0f, -9.8f, 0.0f }, 8);
+		mWorld.AddStaticPlane({ Math::Vector3::YAxis, 0.0f });
+		std::vector<std::shared_ptr<Particle>> particles;
+		for (int i = 0; i < 3; ++i)
+		{
+			particles.push_back(AddParticle({ 0.0f, 1.0f + (2.5f * static_cast<float>(i)), 0.0f }));
+			particles.back()->bounce = 0.0f;
+		}
+		Step(640);
+		EXPECT_NEAR(particles[0]->position.y, 1.0f, 0.02f);
+		EXPECT_NEAR(particles[1]->position.y, 3.0f, 0.04f);
+		EXPECT_NEAR(particles[2]->position.y, 5.0f, 0.06f);
+	}
+
+	TEST_F(ParticleCollisionTest, CrowdedParticlesSeparateAndStayFinite)
+	{
+		UseSettings({ 0.0f, 0.0f, 0.0f }, 4);
+		auto& particleManager = mWorld.GetParticleManager();
+		for (int i = 0; i < 64; ++i)
+		{
+			Particle& particle = particleManager.AddParticle(
+				{ 0.1f * static_cast<float>(i % 4), 0.1f * static_cast<float>((i / 4) % 4), 0.1f * static_cast<float>(i / 16) });
+			particle.radius = 0.1f;
+			particle.bounce = 0.0f;
+		}
+		Step(256);
+
+		const auto particles = particleManager.GetAllParticles();
+		for (size_t i = 0; i < particles.size(); ++i)
+		{
+			for (size_t j = i + 1; j < particles.size(); ++j)
+			{
+				ASSERT_GT(Math::Distance(particles[i]->position, particles[j]->position), 0.19f) << i << " and " << j;
+			}
+		}
+	}
+
+	TEST_F(ParticleCollisionTest, BounceOnParticleDoesNotMoveItToTheOtherSideOfTheBox)
+	{
+		mWorld.AddStaticOBB({ Math::Quaternion::Identity, Math::Vector3::Zero, { 5.0f, 0.1f, 5.0f } });
+		const auto obstacle = AddMovingParticle(0.0f, 0.0f, 0.0f); // in the middle of the box
+		obstacle->radius = 0.5f;
+		const auto particle = AddParticle({ 0.0f, 1.4f, 0.0f });
+		particle->radius = 0.1f;
+		particle->SetVelocity({ 0.0f, -1.0f, 0.0f });
+		Step(1);
+		EXPECT_NEAR(particle->position.y, 0.6f, 0.001f);
+	}
 }

@@ -70,6 +70,20 @@ namespace
 	}
 }
 
+std::optional<Contact> Omega::Physics::Collide(const Sphere& a, const Sphere& b) noexcept
+{
+	const Vector3 offset = a.center - b.center;
+	const float radius = a.radius + b.radius;
+	const float distanceSqr = MagnitudeSqr(offset);
+	if (distanceSqr >= Sqr(radius))
+	{
+		return std::nullopt;
+	}
+	// Spheres at the same point have no direction between them, so any one separates them
+	const float distance = std::sqrt(distanceSqr);
+	return Contact{ distance > 0.0f ? offset / distance : Vector3::YAxis, radius - distance };
+}
+
 std::optional<Contact> Omega::Physics::Collide(const Sphere& sphere, const Plane& plane) noexcept
 {
 	const float depth = sphere.radius + plane.d - Dot(sphere.center, plane.n);
