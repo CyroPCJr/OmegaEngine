@@ -25,6 +25,7 @@ private:
 	void UseRigidBodies(int rows);
 
 	Omega::Graphics::Camera mCamera;
+	Omega::Input::InputActionMap mActions;
 	Omega::Physics::PhysicsWorld mPhysicsWorld;
 	Omega::Physics::PhysicsWorld::Settings mPhysicsSettings;
 	Omega::Math::RandomHelper mRandomHelper;

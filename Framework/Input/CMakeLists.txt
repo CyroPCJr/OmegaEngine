@@ -1,4 +1,5 @@
 add_library(OmegaInput STATIC
+	Src/InputActionMap.cpp
 	Src/InputSystem.cpp
 )
 add_library(Omega::Input ALIAS OmegaInput)

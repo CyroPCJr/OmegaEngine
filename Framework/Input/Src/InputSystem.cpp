@@ -30,6 +30,25 @@ namespace
 		return std::copysign(std::min((magnitude - deadZone) / (1.0f - deadZone), 1.0f), value);
 	}
 
+	constexpr size_t ToIndex(GamePadButton button)
+	{
+		return static_cast<size_t>(button);
+	}
+
+	constexpr size_t ToIndex(GamePadAxis axis)
+	{
+		return static_cast<size_t>(axis);
+	}
+
+	// Returns the whole pixels of the movement, and keeps the rest for the next frame
+	int TakeWholePixels(float movement, float& remainder)
+	{
+		remainder += movement;
+		const float whole = std::trunc(remainder);
+		remainder -= whole;
+		return static_cast<int>(whole);
+	}
+
 	// KeyCode is used as an SDL scancode without a conversion table
 	static_assert(static_cast<int>(KeyCode::ESCAPE) == SDL_SCANCODE_ESCAPE);
 	static_assert(static_cast<int>(KeyCode::F1) == SDL_SCANCODE_F1);
@@ -200,6 +219,10 @@ void InputSystem::Terminate()
 
 	LOG("[InputSystem] Terminating...");
 
+	if (mMouseRelativeMode)
+	{
+		SetMouseRelativeMode(false);
+	}
 	mWindow->GetEvents().Remove(mEventHandlerId);
 	mWindow = nullptr;
 
@@ -208,6 +231,7 @@ void InputSystem::Terminate()
 		SDL_CloseGamepad(std::exchange(gamePad, nullptr));
 	}
 	mGamePadStates = {};
+	mPrevGamePadStates = {};
 	SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
 	mInitialized = false;
 
@@ -222,23 +246,23 @@ void InputSystem::Update()
 	for (int i = 0; i < 512; ++i)
 	{
 		mPressedKeys[i] = !mPrevKeys[i] && mCurrKeys[i];
+		mReleasedKeys[i] = mPrevKeys[i] && !mCurrKeys[i];
 	}
 	memcpy(mPrevKeys, mCurrKeys, sizeof(mCurrKeys));
 
 	// Update mouse movement
-	mMouseMoveX = mCurrMouseX - mPrevMouseX;
-	mMouseMoveY = mCurrMouseY - mPrevMouseY;
-	mPrevMouseX = mCurrMouseX;
-	mPrevMouseY = mCurrMouseY;
+	UpdateMouseMove();
 
 	// Store the previous mouse state
 	for (int i = 0; i < 3; ++i)
 	{
 		mPressedMouseButtons[i] = !mPrevMouseButtons[i] && mCurrMouseButtons[i];
+		mReleasedMouseButtons[i] = mPrevMouseButtons[i] && !mCurrMouseButtons[i];
 	}
 	memcpy(mPrevMouseButtons, mCurrMouseButtons, sizeof(mCurrMouseButtons));
 
 	// Update game pad
+	mPrevGamePadStates = mGamePadStates;
 	for (size_t i = 0; i < mGamePads.size(); ++i)
 	{
 		auto& state = mGamePadStates[i];
@@ -251,22 +275,48 @@ void InputSystem::Update()
 		}
 
 		state.connected = true;
-		state.a = SDL_GetGamepadButton(gamePad, SDL_GAMEPAD_BUTTON_SOUTH);
-		state.b = SDL_GetGamepadButton(gamePad, SDL_GAMEPAD_BUTTON_EAST);
-		state.x = SDL_GetGamepadButton(gamePad, SDL_GAMEPAD_BUTTON_WEST);
-		state.y = SDL_GetGamepadButton(gamePad, SDL_GAMEPAD_BUTTON_NORTH);
-		state.leftShoulder = SDL_GetGamepadButton(gamePad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
-		state.rightShoulder = SDL_GetGamepadButton(gamePad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
-		state.dPadUp = SDL_GetGamepadButton(gamePad, SDL_GAMEPAD_BUTTON_DPAD_UP);
-		state.dPadDown = SDL_GetGamepadButton(gamePad, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
-		state.dPadLeft = SDL_GetGamepadButton(gamePad, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
-		state.dPadRight = SDL_GetGamepadButton(gamePad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
-		state.leftTrigger = ReadAxis(gamePad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, TRIGGER_DEAD_ZONE);
-		state.rightTrigger = ReadAxis(gamePad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, TRIGGER_DEAD_ZONE);
-		state.leftX = ReadAxis(gamePad, SDL_GAMEPAD_AXIS_LEFTX, LEFT_STICK_DEAD_ZONE);
-		state.leftY = -ReadAxis(gamePad, SDL_GAMEPAD_AXIS_LEFTY, LEFT_STICK_DEAD_ZONE); // down is positive in SDL
-		state.rightX = ReadAxis(gamePad, SDL_GAMEPAD_AXIS_RIGHTX, RIGHT_STICK_DEAD_ZONE);
-		state.rightY = -ReadAxis(gamePad, SDL_GAMEPAD_AXIS_RIGHTY, RIGHT_STICK_DEAD_ZONE);
+		const auto readButton = [&state, gamePad](GamePadButton button, SDL_GamepadButton source)
+		{
+			state.buttons[ToIndex(button)] = SDL_GetGamepadButton(gamePad, source);
+		};
+		readButton(GamePadButton::A, SDL_GAMEPAD_BUTTON_SOUTH);
+		readButton(GamePadButton::B, SDL_GAMEPAD_BUTTON_EAST);
+		readButton(GamePadButton::X, SDL_GAMEPAD_BUTTON_WEST);
+		readButton(GamePadButton::Y, SDL_GAMEPAD_BUTTON_NORTH);
+		readButton(GamePadButton::Back, SDL_GAMEPAD_BUTTON_BACK);
+		readButton(GamePadButton::Start, SDL_GAMEPAD_BUTTON_START);
+		readButton(GamePadButton::LeftShoulder, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+		readButton(GamePadButton::RightShoulder, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+		readButton(GamePadButton::DPadUp, SDL_GAMEPAD_BUTTON_DPAD_UP);
+		readButton(GamePadButton::DPadDown, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+		readButton(GamePadButton::DPadLeft, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+		readButton(GamePadButton::DPadRight, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+		readButton(GamePadButton::LeftStick, SDL_GAMEPAD_BUTTON_LEFT_STICK);
+		readButton(GamePadButton::RightStick, SDL_GAMEPAD_BUTTON_RIGHT_STICK);
+
+		auto& axes = state.axes;
+		axes[ToIndex(GamePadAxis::LeftX)] = ReadAxis(gamePad, SDL_GAMEPAD_AXIS_LEFTX, LEFT_STICK_DEAD_ZONE);
+		axes[ToIndex(GamePadAxis::LeftY)] = -ReadAxis(gamePad, SDL_GAMEPAD_AXIS_LEFTY, LEFT_STICK_DEAD_ZONE); // down is positive in SDL
+		axes[ToIndex(GamePadAxis::RightX)] = ReadAxis(gamePad, SDL_GAMEPAD_AXIS_RIGHTX, RIGHT_STICK_DEAD_ZONE);
+		axes[ToIndex(GamePadAxis::RightY)] = -ReadAxis(gamePad, SDL_GAMEPAD_AXIS_RIGHTY, RIGHT_STICK_DEAD_ZONE);
+		axes[ToIndex(GamePadAxis::LeftTrigger)] = ReadAxis(gamePad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, TRIGGER_DEAD_ZONE);
+		axes[ToIndex(GamePadAxis::RightTrigger)] = ReadAxis(gamePad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, TRIGGER_DEAD_ZONE);
+
+		// The triggers and the directions of the sticks also work as buttons
+		const auto readAxisAsButton = [&state](GamePadButton button, GamePadAxis axis, float direction)
+		{
+			state.buttons[ToIndex(button)] = state.axes[ToIndex(axis)] * direction > PRESSED_THRESHOLD;
+		};
+		readAxisAsButton(GamePadButton::LeftTrigger, GamePadAxis::LeftTrigger, 1.0f);
+		readAxisAsButton(GamePadButton::RightTrigger, GamePadAxis::RightTrigger, 1.0f);
+		readAxisAsButton(GamePadButton::LeftStickUp, GamePadAxis::LeftY, 1.0f);
+		readAxisAsButton(GamePadButton::LeftStickDown, GamePadAxis::LeftY, -1.0f);
+		readAxisAsButton(GamePadButton::LeftStickLeft, GamePadAxis::LeftX, -1.0f);
+		readAxisAsButton(GamePadButton::LeftStickRight, GamePadAxis::LeftX, 1.0f);
+		readAxisAsButton(GamePadButton::RightStickUp, GamePadAxis::RightY, 1.0f);
+		readAxisAsButton(GamePadButton::RightStickDown, GamePadAxis::RightY, -1.0f);
+		readAxisAsButton(GamePadButton::RightStickLeft, GamePadAxis::RightX, -1.0f);
+		readAxisAsButton(GamePadButton::RightStickRight, GamePadAxis::RightX, 1.0f);
 	}
 }
 
@@ -307,7 +357,16 @@ void InputSystem::HandleEvent(const SDL_Event& event)
 	}
 	case SDL_EVENT_MOUSE_MOTION:
 	{
-		HandleMouseMove(static_cast<int>(event.motion.x), static_cast<int>(event.motion.y));
+		if (mMouseRelativeMode)
+		{
+			// The cursor does not move, so only the relative movement matters
+			mPendingMouseX += event.motion.xrel;
+			mPendingMouseY += event.motion.yrel;
+		}
+		else
+		{
+			HandleMouseMove(static_cast<int>(event.motion.x), static_cast<int>(event.motion.y));
+		}
 		break;
 	}
 	case SDL_EVENT_WINDOW_FOCUS_LOST:
@@ -337,8 +396,9 @@ void InputSystem::HandleMouseMove(int mouseX, int mouseY)
 {
 	mCurrMouseX = mouseX;
 	mCurrMouseY = mouseY;
-	if (mPrevMouseX == -1)
+	if (mPrevMouseX == -1 || mIgnoreNextMouseMove)
 	{
+		mIgnoreNextMouseMove = false;
 		mPrevMouseX = mouseX;
 		mPrevMouseY = mouseY;
 	}
@@ -350,6 +410,27 @@ void InputSystem::HandleMouseMove(int mouseX, int mouseY)
 	mMouseRightEdge = mouseX + 1 >= width;
 	mMouseTopEdge = mouseY <= 0;
 	mMouseBottomEdge = mouseY + 1 >= height;
+}
+
+void InputSystem::UpdateMouseMove()
+{
+	if (mMouseRelativeMode)
+	{
+		mRelativeMouseX = std::exchange(mPendingMouseX, 0.0f);
+		mRelativeMouseY = std::exchange(mPendingMouseY, 0.0f);
+		mMouseMoveX = TakeWholePixels(mRelativeMouseX, mMouseRemainderX);
+		mMouseMoveY = TakeWholePixels(mRelativeMouseY, mMouseRemainderY);
+	}
+	else
+	{
+		mMouseMoveX = mCurrMouseX - mPrevMouseX;
+		mMouseMoveY = mCurrMouseY - mPrevMouseY;
+		mPrevMouseX = mCurrMouseX;
+		mPrevMouseY = mCurrMouseY;
+	}
+
+	mMouseWheelMove = mMouseWheel - mPrevMouseWheel;
+	mPrevMouseWheel = mMouseWheel;
 }
 
 void InputSystem::ConnectGamePad(uint32_t deviceId)
@@ -399,6 +480,11 @@ bool InputSystem::IsKeyPressed(KeyCode key) const
 	return mPressedKeys[(int)key];
 }
 
+bool InputSystem::IsKeyReleased(KeyCode key) const
+{
+	return mReleasedKeys[(int)key];
+}
+
 bool InputSystem::IsMouseDown(MouseButton button) const
 {
 	return mCurrMouseButtons[(int)button];
@@ -407,6 +493,11 @@ bool InputSystem::IsMouseDown(MouseButton button) const
 bool InputSystem::IsMousePressed(MouseButton button) const
 {
 	return mPressedMouseButtons[(int)button];
+}
+
+bool InputSystem::IsMouseReleased(MouseButton button) const
+{
+	return mReleasedMouseButtons[(int)button];
 }
 
 int InputSystem::GetMouseMoveX() const
@@ -422,6 +513,17 @@ int InputSystem::GetMouseMoveY() const
 float InputSystem::GetMouseMoveZ() const
 {
 	return mMouseWheel;
+}
+
+float InputSystem::GetMouseAxis(MouseAxis axis) const
+{
+	switch (axis)
+	{
+	case MouseAxis::X: return mMouseRelativeMode ? mRelativeMouseX : static_cast<float>(mMouseMoveX);
+	case MouseAxis::Y: return mMouseRelativeMode ? mRelativeMouseY : static_cast<float>(mMouseMoveY);
+	case MouseAxis::Wheel: return mMouseWheelMove;
+	}
+	return 0.0f;
 }
 
 int InputSystem::GetMouseScreenX() const
@@ -477,127 +579,190 @@ bool InputSystem::IsMouseClipToWindow() const
 	return mClipMouseToWindow;
 }
 
+bool InputSystem::SetMouseRelativeMode(bool relative)
+{
+	if (relative == mMouseRelativeMode)
+	{
+		return true;
+	}
+	if (!relative && mCurrMouseX != -1)
+	{
+		// In the relative mode this only tells SDL where to put the cursor when it leaves the mode
+		SDL_WarpMouseInWindow(mWindow->GetWindow(), static_cast<float>(mCurrMouseX), static_cast<float>(mCurrMouseY));
+	}
+	if (!SDL_SetWindowRelativeMouseMode(mWindow->GetWindow(), relative))
+	{
+		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "[InputSystem] Failed to change the relative mode of the mouse: %s", SDL_GetError());
+		return false;
+	}
+
+	mMouseRelativeMode = relative;
+	mPendingMouseX = 0.0f;
+	mPendingMouseY = 0.0f;
+	mRelativeMouseX = 0.0f;
+	mRelativeMouseY = 0.0f;
+	mMouseRemainderX = 0.0f;
+	mMouseRemainderY = 0.0f;
+	mMouseMoveX = 0;
+	mMouseMoveY = 0;
+	mMouseLeftEdge = false;
+	mMouseRightEdge = false;
+	mMouseTopEdge = false;
+	mMouseBottomEdge = false;
+
+	// The cursor can come back in another place, and that is not a movement of the player
+	mPrevMouseX = mCurrMouseX;
+	mPrevMouseY = mCurrMouseY;
+	mIgnoreNextMouseMove = !relative;
+	return true;
+}
+
+bool InputSystem::IsMouseRelativeMode() const
+{
+	return mMouseRelativeMode;
+}
+
 bool InputSystem::IsGamePadConnected(int player) const
 {
 	return GetGamePadState(player).connected;
 }
 
+bool InputSystem::IsGamePadButtonDown(int player, GamePadButton button) const
+{
+	return GetGamePadState(player).buttons[ToIndex(button)];
+}
+
+bool InputSystem::IsGamePadButtonPressed(int player, GamePadButton button) const
+{
+	return IsGamePadButtonDown(player, button) && !mPrevGamePadStates[player].buttons[ToIndex(button)];
+}
+
+bool InputSystem::IsGamePadButtonReleased(int player, GamePadButton button) const
+{
+	return !IsGamePadButtonDown(player, button) && mPrevGamePadStates[player].buttons[ToIndex(button)];
+}
+
+float InputSystem::GetGamePadAxis(int player, GamePadAxis axis) const
+{
+	return GetGamePadState(player).axes[ToIndex(axis)];
+}
+
 bool InputSystem::IsAPressed(int player) const
 {
-	return GetGamePadState(player).a;
+	return IsGamePadButtonDown(player, GamePadButton::A);
 }
 
 bool InputSystem::IsBPressed(int player) const
 {
-	return GetGamePadState(player).b;
+	return IsGamePadButtonDown(player, GamePadButton::B);
 }
 
 bool InputSystem::IsXPressed(int player) const
 {
-	return GetGamePadState(player).x;
+	return IsGamePadButtonDown(player, GamePadButton::X);
 }
 
 bool InputSystem::IsYPressed(int player) const
 {
-	return GetGamePadState(player).y;
+	return IsGamePadButtonDown(player, GamePadButton::Y);
 }
 
 bool InputSystem::IsLeftShoulderPressed(int player) const
 {
-	return GetGamePadState(player).leftShoulder;
+	return IsGamePadButtonDown(player, GamePadButton::LeftShoulder);
 }
 
 bool InputSystem::IsLeftTriggerPressed(int player) const
 {
-	return GetGamePadState(player).leftTrigger > PRESSED_THRESHOLD;
+	return IsGamePadButtonDown(player, GamePadButton::LeftTrigger);
 }
 
 bool InputSystem::IsRightShoulderPressed(int player) const
 {
-	return GetGamePadState(player).rightShoulder;
+	return IsGamePadButtonDown(player, GamePadButton::RightShoulder);
 }
 
 bool InputSystem::IsRightTriggerPressed(int player) const
 {
-	return GetGamePadState(player).rightTrigger > PRESSED_THRESHOLD;
+	return IsGamePadButtonDown(player, GamePadButton::RightTrigger);
 }
 
 bool InputSystem::IsDPadUp(int player) const
 {
-	return GetGamePadState(player).dPadUp;
+	return IsGamePadButtonDown(player, GamePadButton::DPadUp);
 }
 
 bool InputSystem::IsDPadDown(int player) const
 {
-	return GetGamePadState(player).dPadDown;
+	return IsGamePadButtonDown(player, GamePadButton::DPadDown);
 }
 
 bool InputSystem::IsDPadLeft(int player) const
 {
-	return GetGamePadState(player).dPadLeft;
+	return IsGamePadButtonDown(player, GamePadButton::DPadLeft);
 }
 
 bool InputSystem::IsDPadRight(int player) const
 {
-	return GetGamePadState(player).dPadRight;
+	return IsGamePadButtonDown(player, GamePadButton::DPadRight);
 }
 
 bool InputSystem::IsLeftThumbStickUp(int player) const
 {
-	return GetGamePadState(player).leftY > PRESSED_THRESHOLD;
+	return IsGamePadButtonDown(player, GamePadButton::LeftStickUp);
 }
 
 bool InputSystem::IsLeftThumbStickDown(int player) const
 {
-	return GetGamePadState(player).leftY < -PRESSED_THRESHOLD;
+	return IsGamePadButtonDown(player, GamePadButton::LeftStickDown);
 }
 
 bool InputSystem::IsLeftThumbStickLeft(int player) const
 {
-	return GetGamePadState(player).leftX < -PRESSED_THRESHOLD;
+	return IsGamePadButtonDown(player, GamePadButton::LeftStickLeft);
 }
 
 bool InputSystem::IsLeftThumbStickRight(int player) const
 {
-	return GetGamePadState(player).leftX > PRESSED_THRESHOLD;
+	return IsGamePadButtonDown(player, GamePadButton::LeftStickRight);
 }
 
 bool InputSystem::IsRightThumbStickUp(int player) const
 {
-	return GetGamePadState(player).rightY > PRESSED_THRESHOLD;
+	return IsGamePadButtonDown(player, GamePadButton::RightStickUp);
 }
 
 bool InputSystem::IsRightThumbStickDown(int player) const
 {
-	return GetGamePadState(player).rightY < -PRESSED_THRESHOLD;
+	return IsGamePadButtonDown(player, GamePadButton::RightStickDown);
 }
 
 bool InputSystem::IsRightThumbStickLeft(int player) const
 {
-	return GetGamePadState(player).rightX < -PRESSED_THRESHOLD;
+	return IsGamePadButtonDown(player, GamePadButton::RightStickLeft);
 }
 
 bool InputSystem::IsRightThumbStickRight(int player) const
 {
-	return GetGamePadState(player).rightX > PRESSED_THRESHOLD;
+	return IsGamePadButtonDown(player, GamePadButton::RightStickRight);
 }
 
 float InputSystem::GetLeftAnalogX(int player) const
 {
-	return GetGamePadState(player).leftX;
+	return GetGamePadAxis(player, GamePadAxis::LeftX);
 }
 
 float InputSystem::GetLeftAnalogY(int player) const
 {
-	return GetGamePadState(player).leftY;
+	return GetGamePadAxis(player, GamePadAxis::LeftY);
 }
 
 float InputSystem::GetRightAnalogX(int player) const
 {
-	return GetGamePadState(player).rightX;
+	return GetGamePadAxis(player, GamePadAxis::RightX);
 }
 
 float InputSystem::GetRightAnalogY(int player) const
 {
-	return GetGamePadState(player).rightY;
+	return GetGamePadAxis(player, GamePadAxis::RightY);
 }
