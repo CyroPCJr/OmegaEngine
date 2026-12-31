@@ -4,7 +4,7 @@
 using namespace Omega;
 using namespace Omega::Graphics;
 
-void ObjLoader::Load(const std::filesystem::path& filePath, float scale, Mesh& mesh)
+bool ObjLoader::Load(const std::filesystem::path& filePath, float scale, Mesh& mesh)
 {
 	std::vector<uint32_t> positionIndices, normalIndices, uvIndices;
 	std::vector<Math::Vector3> positions;
@@ -12,13 +12,15 @@ void ObjLoader::Load(const std::filesystem::path& filePath, float scale, Mesh& m
 	std::vector<Math::Vector2> uvs;
 
 	FILE* file = Core::FileOpen(filePath, "r");
-	OMEGAASSERT(file != nullptr, "[ObjLoader] Failed to open file %s", filePath.string().c_str());
+	mesh = {};
 	if (file == nullptr)
 	{
-		return;
+		Core::DebugLog("[ObjLoader] Failed to open %s\n", filePath.string().c_str());
+		return false;
 	}
 
-	while (true)
+	bool isValid = true;
+	while (isValid)
 	{
 		char buffer[128]{};
 		if (fscanf(file, "%127s", buffer) == EOF)
@@ -29,27 +31,30 @@ void ObjLoader::Load(const std::filesystem::path& filePath, float scale, Mesh& m
 		if (strcmp(buffer, "v") == 0)
 		{
 			Math::Vector3 position;
-			fscanf(file, "%f %f %f\n", &position.x, &position.y, &position.z);
+			isValid = fscanf(file, "%f %f %f\n", &position.x, &position.y, &position.z) == 3;
 			positions.push_back(position * scale);
 		}
 		else if (strcmp(buffer, "vt") == 0)
 		{
 			Math::Vector2 uv;
-			fscanf(file, "%f %f\n", &uv.x, &uv.y);
+			isValid = fscanf(file, "%f %f\n", &uv.x, &uv.y) == 2;
 			uvs.push_back({uv.x, 1.0f - uv.y});
 		}
 		else if (strcmp(buffer, "vn") == 0)
 		{
 			Math::Vector3 normal;
-			fscanf(file, "%f %f %f\n", &normal.x, &normal.y, &normal.z);
+			isValid = fscanf(file, "%f %f %f\n", &normal.x, &normal.y, &normal.z) == 3;
 			normals.push_back(normal);
 		}
 		else if (strcmp(buffer, "f") == 0)
 		{
 			uint32_t v[4]{}, t[4]{}, n[4]{};
-			if (file != nullptr)
+			if (fgets(buffer, sizeof(buffer), file) == nullptr)
 			{
-				fgets(buffer, sizeof(buffer), file);
+				isValid = false;
+			}
+			else
+			{
 				if (sscanf(buffer, "%u/%u/%u %u/%u/%u %u/%u/%u %u/%u/%u\n",
 					&v[0], &t[0], &n[0],
 					&v[1], &t[1], &n[1],
@@ -99,13 +104,31 @@ void ObjLoader::Load(const std::filesystem::path& filePath, float scale, Mesh& m
 				}
 				else
 				{
-					OMEGAASSERT(false, "[ObjLoader] Failed to open file %s", filePath.string().c_str());
+					isValid = false;
 				}
 			}
 		}
-		
+		else
+		{
+			// Comments and the lines that the loader does not use
+			[[maybe_unused]] const int skipped = fscanf(file, "%*[^\n]");
+		}
 	}
 	fclose(file);
+
+	// The indices start at 1
+	const auto areInside = [](const std::vector<uint32_t>& indices, size_t count)
+	{
+		return std::ranges::all_of(indices, [count](uint32_t index) { return index >= 1 && index <= count; });
+	};
+	if (!isValid
+		|| !areInside(positionIndices, positions.size())
+		|| !areInside(normalIndices, normals.size())
+		|| !areInside(uvIndices, uvs.size()))
+	{
+		Core::DebugLog("[ObjLoader] %s is incomplete or invalid\n", filePath.string().c_str());
+		return false;
+	}
 
 	// Reconstruct vertices
 	std::vector<Vertex> vertices;
@@ -125,4 +148,5 @@ void ObjLoader::Load(const std::filesystem::path& filePath, float scale, Mesh& m
 
 	mesh.vertices = std::move(vertices);
 	mesh.indices = std::move(indices);
+	return true;
 }

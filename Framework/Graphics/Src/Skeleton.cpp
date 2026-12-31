@@ -56,10 +56,10 @@ void Omega::Graphics::DrawSkeleton(Bone* bone, const std::vector<Math::Matrix4>&
 void Omega::Graphics::DrawSkeleton(Bone* bone, const std::vector<Math::Matrix4>& boneMatrices, const Math::Vector3& modelPosition)
 {
 
-	/*if (!bone)
+	if (!bone)
 	{
-		return;
-	}*/
+		return; // a model without bones
+	}
 
 	//bck
 	/*auto currentPosition = GetTranslation(boneMatrices[bone->index]);
@@ -96,6 +96,11 @@ void Omega::Graphics::DrawSkeleton(const Skeleton& skeleton, const std::vector<M
 
 void Omega::Graphics::UpdateBindPose(Bone* bone, std::vector<Math::Matrix4>& boneMatrices, bool showSkeletonOffSet)
 {
+	if (!bone)
+	{
+		return; // a model without bones
+	}
+
 	if (bone->parent)
 	{
 		boneMatrices[bone->index] = GetTransform(*bone) * boneMatrices[bone->parent->index];
@@ -119,6 +124,11 @@ void Omega::Graphics::UpdateBindPose(Bone* bone, std::vector<Math::Matrix4>& bon
 void Omega::Graphics::UpdateAnimationPose(Bone* bone, std::vector<Math::Matrix4>& boneMatrices,
 	float time, bool showSkeletonOffSet, const AnimationClip& anim)
 {
+	if (!bone)
+	{
+		return; // a model without bones
+	}
+
 	Math::Matrix4 matTransform = bone->toParentTransform;
 	if (bone->parent)
 	{

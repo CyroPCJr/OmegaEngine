@@ -1,6 +1,8 @@
 #include "Precompiled.h"
 #include "AnimationIO.h"
 
+#include <cstring>
+
 using namespace Omega;
 using namespace Omega::Graphics;
 
@@ -26,42 +28,34 @@ void AnimationIO::Write(FILE* file, const Animation& animation)
 
 }
 
-void AnimationIO::Read(FILE* file, Animation& animation)
+bool AnimationIO::Read(FILE* file, Animation& animation)
 {
 	uint32_t count = 0;
-	fscanf(file, "PositionCount: %d\n", &count);
-	if (count > 0)
+	if (fscanf(file, "PositionCount: %u\n", &count) != 1) return false;
+	animation.mPositionKeys.clear();
+	for (uint32_t i = 0; i < count; ++i)
 	{
-		animation.mPositionKeys.resize(count);
-		for (auto& position : animation.mPositionKeys)
-		{
-			fscanf(file, "Position/Time: %f %f %f %f\n", &position.key.x, &position.key.y, &position.key.z, &position.time);
-		}
+		auto& position = animation.mPositionKeys.emplace_back();
+		if (fscanf(file, "Position/Time: %f %f %f %f\n", &position.key.x, &position.key.y, &position.key.z, &position.time) != 4) return false;
 	}
 
-	count = 0;
-	fscanf(file, "RotationCount: %d\n", &count);
-	if (count > 0)
+	if (fscanf(file, "RotationCount: %u\n", &count) != 1) return false;
+	animation.mRotationKeys.clear();
+	for (uint32_t i = 0; i < count; ++i)
 	{
-		animation.mRotationKeys.resize(count);
-		for (auto& rotation : animation.mRotationKeys)
-		{
-			[[maybe_unused]] const int valuesRead = fscanf(file, "Rotation/Time: %f %f %f %f %f\n", &rotation.key.x, &rotation.key.y, &rotation.key.z, &rotation.key.w, &rotation.time);
-			// Files from before w was saved have one value less
-			OMEGAASSERT(valuesRead == 5, "AnimationIO -- Incomplete rotation. Convert the model again with ModelImporter.");
-		}
+		auto& rotation = animation.mRotationKeys.emplace_back();
+		// Files from before w was saved have one value less
+		if (fscanf(file, "Rotation/Time: %f %f %f %f %f\n", &rotation.key.x, &rotation.key.y, &rotation.key.z, &rotation.key.w, &rotation.time) != 5) return false;
 	}
 
-	count = 0;
-	fscanf(file, "ScaleCount: %d\n", &count);
-	if (count > 0)
+	if (fscanf(file, "ScaleCount: %u\n", &count) != 1) return false;
+	animation.mScaleKeys.clear();
+	for (uint32_t i = 0; i < count; ++i)
 	{
-		animation.mScaleKeys.resize(count);
-		for (auto& scaling : animation.mScaleKeys)
-		{
-			fscanf(file, "Scale/Time: %f %f %f %f\n", &scaling.key.x, &scaling.key.y, &scaling.key.z, &scaling.time);
-		}
+		auto& scaling = animation.mScaleKeys.emplace_back();
+		if (fscanf(file, "Scale/Time: %f %f %f %f\n", &scaling.key.x, &scaling.key.y, &scaling.key.z, &scaling.time) != 4) return false;
 	}
+	return true;
 }
 
 void AnimationIO::Write(FILE* file, const AnimationClip& animationClip)
@@ -81,21 +75,26 @@ void AnimationIO::Write(FILE* file, const AnimationClip& animationClip)
 
 }
 
-void AnimationIO::Read(FILE* file, AnimationClip& animationClip)
+bool AnimationIO::Read(FILE* file, AnimationClip& animationClip)
 {
-	uint32_t boneAnimationCout = 0;
-	fscanf(file, "BoneAnimationCount: %d\n", &boneAnimationCout);
-	animationClip.boneAnimations.resize(boneAnimationCout);
-	char empty[20];
-	for (uint32_t i = 0; i < boneAnimationCout; ++i)
+	uint32_t boneAnimationCount = 0;
+	if (fscanf(file, "BoneAnimationCount: %u\n", &boneAnimationCount) != 1) return false;
+	animationClip.boneAnimations.clear();
+	for (uint32_t i = 0; i < boneAnimationCount; ++i)
 	{
-		//std::string emptyblock = empty;
-		fscanf(file, "%19s\n", empty);
-		if (std::string(empty) != "[Empty]")
+		char tag[20]{};
+		if (fscanf(file, "%19s\n", tag) != 1) return false;
+
+		auto& boneAnimation = animationClip.boneAnimations.emplace_back();
+		if (strcmp(tag, "[AnimationPos]") == 0)
 		{
-			auto boneAnimation = std::make_unique<Animation>();
-			animationClip.boneAnimations[i] = std::move(boneAnimation);
-			Read(file, *animationClip.boneAnimations[i]);
+			boneAnimation = std::make_unique<Animation>();
+			if (!Read(file, *boneAnimation)) return false;
+		}
+		else if (strcmp(tag, "[Empty]") != 0)
+		{
+			return false;
 		}
 	}
+	return true;
 }
