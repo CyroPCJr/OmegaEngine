@@ -6,7 +6,8 @@ namespace Omega
 {
 	class ModelComponent;
 
-	// Draws the objects that have a ModelComponent, as the active camera of the CameraService sees them
+	// Draws the objects that have a ModelComponent, as the active camera of the CameraService sees them.
+	// It skips the ones that are outside of the view.
 	class RenderService final : public Service
 	{
 	public:
@@ -25,6 +26,11 @@ namespace Omega
 		bool AddAnimations(const std::filesystem::path& modelFileName, const std::filesystem::path& animationFileName);
 
 		void SetDirectionalLight(const Graphics::DirectionalLight& light) noexcept { mDirectionalLight = light; }
+		// The point and spot lights of the world, in world space. They stay until they are changed or cleared.
+		Graphics::LocalLights& GetLocalLights() noexcept { return mLocalLights; }
+
+		// How many objects the last Render drew
+		size_t GetDrawnCount() const noexcept { return mDrawnCount; }
 
 	private:
 		friend class ModelComponent;
@@ -63,6 +69,7 @@ namespace Omega
 		Graphics::Sampler mSampler;
 		Graphics::TypedConstantBuffer<TransformData> mTransformBuffer;
 		Graphics::TypedConstantBuffer<Graphics::DirectionalLight> mLightBuffer;
+		Graphics::TypedConstantBuffer<Graphics::LocalLights> mLocalLightBuffer;
 		Graphics::TypedConstantBuffer<Graphics::Material> mMaterialBuffer;
 		Graphics::TypedConstantBuffer<SettingsData> mSettingsBuffer;
 		Graphics::TypedConstantBuffer<Math::Matrix4> mShadowBuffer;
@@ -75,7 +82,10 @@ namespace Omega
 			{ 0.4f, 0.4f, 0.4f, 1.0f }, { 0.75f, 0.75f, 0.75f, 1.0f }, { 0.3f, 0.3f, 0.3f, 1.0f }
 		};
 
+		Graphics::LocalLights mLocalLights;
+
 		std::map<std::filesystem::path, std::unique_ptr<Graphics::Model>> mModels;
 		std::vector<const ModelComponent*> mComponents;
+		size_t mDrawnCount = 0;
 	};
 }

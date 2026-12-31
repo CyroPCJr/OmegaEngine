@@ -27,9 +27,17 @@ void GameState::Initialize()
 
 	mCameraService = mWorld.AddService<CameraService>();
 	auto* physicsService = mWorld.AddService<PhysicsService>();
-	mWorld.AddService<RenderService>();
+	auto* renderService = mWorld.AddService<RenderService>();
 	mWorld.Initialize(100);
 	physicsService->GetPhysicsWorld().AddStaticPlane({ Vector3::YAxis, 0.0f });
+
+	// A warm spot on the dancer, from above and in front
+	SpotLight spotLight;
+	spotLight.position = { 0.0f, 18.0f, -6.0f };
+	spotLight.range = 40.0f;
+	spotLight.direction = { 0.0f, -1.0f, 1.0f };
+	spotLight.diffuse = Colors::Orange;
+	renderService->GetLocalLights().Add(spotLight);
 
 	auto& camera = mCameraService->GetActiveCamera();
 	camera.SetNearPlane(0.1f);
