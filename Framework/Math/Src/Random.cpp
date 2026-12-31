@@ -18,7 +18,7 @@ float Random::RandomFloat(float min, float max)
 
 Vector2 Random::RandomVector2(const Vector2& min, const Vector2& max)
 {
-	return { RandomFloat(min.x, min.y), RandomFloat(max.x, max.y) };
+	return { RandomFloat(min.x, max.x), RandomFloat(min.y, max.y) };
 }
 
 Vector2 Random::RandomUnitCircle()

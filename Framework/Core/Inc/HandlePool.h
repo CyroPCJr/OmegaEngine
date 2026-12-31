@@ -78,11 +78,12 @@ namespace Omega::Core
 		void Flush()
 		{
 			// Loop thought all entries and increment generation ( invalidates all existing handles)
-			// Re-add all slot indices to mFreeSlots
-			for (size_t i = 0, size = mEntries.size() ; i < size; ++i)
+			// Re-add all slot indices to mFreeSlots (excluding 0)
+			mFreeSlots.clear();
+			for (size_t i = 1, size = mEntries.size() ; i < size; ++i)
 			{
 				mEntries[i].generation++;
-				mFreeSlots.push_back(i + 1);
+				mFreeSlots.push_back(i);
 			}
 		}
 

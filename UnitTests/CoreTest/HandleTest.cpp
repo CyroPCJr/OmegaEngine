@@ -103,4 +103,31 @@ namespace CoreTest
 		ASSERT_FALSE(handle2.IsValid());
 		ASSERT_EQ(handle2.Get(), nullptr);
 	}
+
+	TEST(HandleTest, TestFlushFreesEverySlotOnce)
+	{
+		HandlePool<Foo> fooPool(3);
+		std::array<Foo, 3> objs;
+
+		const Handle<Foo> old = fooPool.Register(&objs[0]);
+		fooPool.Flush();
+		ASSERT_FALSE(old.IsValid());
+
+		std::array<Handle<Foo>, 3> handles;
+		for (size_t i = 0; i < objs.size(); ++i)
+		{
+			handles[i] = fooPool.Register(&objs[i]);
+		}
+		for (size_t i = 0; i < objs.size(); ++i)
+		{
+			ASSERT_EQ(handles[i].Get(), &objs[i]);
+		}
+		ASSERT_FALSE(old.IsValid());
+
+		fooPool.Flush();
+		for (const auto& handle : handles)
+		{
+			ASSERT_FALSE(handle.IsValid());
+		}
+	}
 }
