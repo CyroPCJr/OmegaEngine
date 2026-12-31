@@ -5,7 +5,9 @@
 #include "GameObject.h"
 
 // Components
+#include "AnimatorComponent.h"
 #include "ColliderComponent.h"
+#include "ModelComponent.h"
 #include "RigidBodyComponent.h"
 #include "TransformComponent.h"
 
@@ -19,7 +21,9 @@ void Omega::StaticMetaRegister()
 	META_REGISTER(Component);
 	META_REGISTER(GameObject);
 
+	META_REGISTER(AnimatorComponent);
 	META_REGISTER(ColliderComponent);
+	META_REGISTER(ModelComponent);
 	META_REGISTER(RigidBodyComponent);
 	META_REGISTER(TransformComponent);
 }

@@ -1,4 +1,5 @@
 add_library(OmegaEngine STATIC
+	Src/AnimatorComponent.cpp
 	Src/App.cpp
 	Src/AppGraphics.cpp
 	Src/CameraService.cpp
@@ -9,8 +10,10 @@ add_library(OmegaEngine STATIC
 	Src/GameObjectFactory.cpp
 	Src/GameWorld.cpp
 	Src/MetaRegistration.cpp
+	Src/ModelComponent.cpp
 	Src/Omega.cpp
 	Src/PhysicsService.cpp
+	Src/RenderService.cpp
 	Src/RigidBodyComponent.cpp
 	Src/Service.cpp
 	Src/Skydome.cpp

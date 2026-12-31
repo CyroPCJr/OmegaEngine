@@ -1,0 +1,30 @@
+{
+	"GameObject": {
+		"Components": {
+			"TransformComponent": {
+				"Position": {
+					"x": 0,
+					"y": 0,
+					"z": 6
+				},
+				"Rotation": {
+					"XDegree": 0,
+					"YDegree": 0,
+					"ZDegree": 0
+				},
+				"Scale": {
+					"x": 0.05,
+					"y": 0.05,
+					"z": 0.05
+				}
+			},
+			"ModelComponent": {
+				"FileName": "../../Assets/Models/Samba/SambaDancing.model"
+			},
+			"AnimatorComponent": {
+				"Clip": 0,
+				"Speed": 1
+			}
+		}
+	}
+}
