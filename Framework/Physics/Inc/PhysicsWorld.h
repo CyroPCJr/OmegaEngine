@@ -1,6 +1,7 @@
 #pragma once
 #include <Core/Inc/ObjectPool.h>
 #include "ParticleManager.h"
+#include "RigidBodySolver.h"
 
 namespace Omega::Physics
 {
@@ -35,6 +36,11 @@ namespace Omega::Physics
 		// For simulation
 		ParticleManager& GetParticleManager() noexcept { return mParticleManager; }
 
+		// The body stays at the same address until RemoveRigidBody or Clear
+		RigidBody& AddRigidBody(const RigidBody& body);
+		void RemoveRigidBody(const RigidBody& body);
+		const std::vector<std::unique_ptr<RigidBody>>& GetRigidBodies() const noexcept { return mRigidBodies; }
+
 		// For enviroment
 		void AddStaticPlane(const Math::Plane& plane);
 		void AddStaticPlane(std::initializer_list<Math::Plane> planes);
@@ -47,12 +53,15 @@ namespace Omega::Physics
 		void Integrate();
 		void SatisfyConstraints();
 		void CollideParticles();
+		void CollideWithRigidBodies();
 		void CollideWithEnvironment();
 
 		ParticleManager mParticleManager;
 		Settings mSettings;
 		std::vector<Math::Plane> mPlanes;
 		std::vector<Math::OBB> mOBBs;
+		std::vector<std::unique_ptr<RigidBody>> mRigidBodies;
+		RigidBodySolver mRigidBodySolver;
 		float mTimer = 0.0f;
 
 		// Where each particle was before the step, because a collision changes lastPosition to set the velocity

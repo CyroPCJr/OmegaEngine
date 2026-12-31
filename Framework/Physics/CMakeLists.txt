@@ -3,6 +3,8 @@ add_library(OmegaPhysics STATIC
 	Src/Constraints.cpp
 	Src/ParticleManager.cpp
 	Src/PhysicsWorld.cpp
+	Src/RigidBody.cpp
+	Src/RigidBodySolver.cpp
 )
 add_library(Omega::Physics ALIAS OmegaPhysics)
 

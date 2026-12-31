@@ -10,6 +10,25 @@ namespace Omega::Physics
 		float depth = 0.0f; // how far the first shape has to move along the normal to only touch
 	};
 
+	struct BoxContact
+	{
+		// A face cut by the four sides of another one has at most eight corners
+		static constexpr size_t MAX_POINTS = 8;
+
+		struct Point
+		{
+			Math::Vector3 position;
+			float depth = 0.0f;
+		};
+
+		Math::Vector3 normal = Math::Vector3::YAxis; // unit vector that points to the first box
+		std::array<Point, MAX_POINTS> points{};
+		size_t count = 0; // zero when the boxes do not touch
+	};
+
+	BoxContact Collide(const Math::OBB& a, const Math::OBB& b) noexcept;
+	BoxContact Collide(const Math::OBB& obb, const Math::Plane& plane) noexcept;
+
 	std::optional<Contact> Collide(const Math::Sphere& a, const Math::Sphere& b) noexcept;
 
 	// The space behind the plane is solid, so a sphere that is completely behind it also collides.
