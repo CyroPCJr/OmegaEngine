@@ -299,6 +299,7 @@ void GameState::DebugUI()
 	}
 	ImGui::PlotLines("##Frames", mVecFrames.data(), static_cast<int>(mVecFrames.size()), 0, nullptr, 0.0f, 300.0f, ImVec2(250.0f, 30.0f));
 
+	ImGui::Text("Models drawn: %d of 3", mDrawnModels);
 	ImGui::Text("Animation of the dancer in the middle");
 	ImGui::SliderFloat("Blend time", &mBlendTime, 0.0f, 2.0f);
 	const char* animationNames[] = { "Samba", "Capoeira", "Jump attack" };
@@ -376,6 +377,7 @@ void GameState::DrawScene()
 
 	mBoneTransformBuffer.BindVS(5);
 
+	mDrawnModels = 0;
 	DrawModel(mModel, mAnimator, mModelStartPosition);
 	DrawModel(mModel2, mAnimatorModel2, mModel2_StartPosition);
 	DrawModel(mModel3, mAnimatorModel3, mModel3_StartPosition);
@@ -412,6 +414,9 @@ void GameState::DrawModel(const Model& model, const Animator& animator, const Ve
 	}
 
 	auto matWorld = Matrix4::Translation(position);
+	if (!model.IsVisible(mActiveCamera->GetFrustum(), matWorld, boneMatrices)) return;
+
+	++mDrawnModels;
 	TransformData transformData;
 	transformData.world = Transpose(matWorld);
 	transformData.wvp = Transpose(matWorld * mActiveCamera->GetViewMatrix() * mActiveCamera->GetPerspectiveMatrix());

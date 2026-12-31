@@ -19,6 +19,7 @@
 #include "OBB.h"
 #include "AABB.h"
 #include "Sphere.h"
+#include "Frustum.h"
 #include "Circle.h"
 #include "Rect.h"
 #include "LineSegment.h"
@@ -494,6 +495,13 @@ namespace Omega::Math
 	bool Intersect(const Ray& ray, const Plane& plane, float& distance);
 	bool IsContained(const Vector3& point, const AABB& aabb);
 	bool IsContained(const Vector3& point, const OBB& obb);
+	// The box around a box that a matrix moved, turned or scaled
+	AABB TransformBox(const AABB& aabb, const Matrix4& transform);
+
+	// False only when nothing of the shape is inside. Near the corners, it can be true for a shape that is just outside.
+	bool Intersect(const Frustum& frustum, const Sphere& sphere);
+	bool Intersect(const Frustum& frustum, const AABB& aabb);
+
 	bool GetContactPoint(const Ray& ray, const OBB& obb, Vector3& point, Vector3& normal);
 
 	bool PointInRect(const Vector2& point, const Rect& rect) noexcept;

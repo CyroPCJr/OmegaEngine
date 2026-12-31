@@ -294,6 +294,60 @@ bool Omega::Math::Intersect(const Ray& ray, const Plane& plane, float& distance)
 
 }
 
+Frustum Frustum::FromViewProjection(const Matrix4& m)
+{
+	// A point is inside when -w <= x <= w, -w <= y <= w and 0 <= z <= w, after the matrix.
+	// Each of them is a sum of columns of the matrix.
+	const auto createPlane = [](float x, float y, float z, float w)
+	{
+		const Vector3 normal{ x, y, z };
+		const float length = Magnitude(normal);
+		OMEGAASSERT(length > 0.0f, "[Frustum] Invalid matrix.");
+		const float scale = length > 0.0f ? 1.0f / length : 0.0f;
+		return Plane{ normal * scale, -w * scale };
+	};
+	return { {
+		createPlane(m._14 + m._11, m._24 + m._21, m._34 + m._31, m._44 + m._41),
+		createPlane(m._14 - m._11, m._24 - m._21, m._34 - m._31, m._44 - m._41),
+		createPlane(m._14 + m._12, m._24 + m._22, m._34 + m._32, m._44 + m._42),
+		createPlane(m._14 - m._12, m._24 - m._22, m._34 - m._32, m._44 - m._42),
+		createPlane(m._13, m._23, m._33, m._43),
+		createPlane(m._14 - m._13, m._24 - m._23, m._34 - m._33, m._44 - m._43)
+	} };
+}
+
+AABB Omega::Math::TransformBox(const AABB& aabb, const Matrix4& m)
+{
+	const Vector3& e = aabb.extend;
+	return
+	{
+		TransformCoord(aabb.center, m),
+		{
+			Abs(m._11) * e.x + Abs(m._21) * e.y + Abs(m._31) * e.z,
+			Abs(m._12) * e.x + Abs(m._22) * e.y + Abs(m._32) * e.z,
+			Abs(m._13) * e.x + Abs(m._23) * e.y + Abs(m._33) * e.z
+		}
+	};
+}
+
+bool Omega::Math::Intersect(const Frustum& frustum, const Sphere& sphere)
+{
+	return std::ranges::all_of(frustum.planes, [&](const Plane& plane)
+	{
+		return Dot(plane.n, sphere.center) - plane.d >= -sphere.radius;
+	});
+}
+
+bool Omega::Math::Intersect(const Frustum& frustum, const AABB& aabb)
+{
+	return std::ranges::all_of(frustum.planes, [&](const Plane& plane)
+	{
+		// How far the box goes from its center in the direction of the plane
+		const float reach = Dot({ Abs(plane.n.x), Abs(plane.n.y), Abs(plane.n.z) }, aabb.extend);
+		return Dot(plane.n, aabb.center) - plane.d >= -reach;
+	});
+}
+
 bool Omega::Math::IsContained(const Vector3& point, const AABB& aabb)
 {
 	const auto min = aabb.Min();

@@ -15,6 +15,7 @@ bool Model::Initialize(const std::filesystem::path& fileName)
 		return false;
 	}
 
+	bounds.Initialize(*this);
 	meshBuffers.resize(meshData.size());
 	for (size_t i = 0; i < meshData.size(); ++i)
 	{
@@ -40,6 +41,12 @@ void Model::Terminate()
 	}
 	meshBuffers.clear();
 	diffuseMaps.clear(); // while there is still a GPU device
+}
+
+bool Model::IsVisible(const Omega::Math::Frustum& frustum, const Omega::Math::Matrix4& world, std::span<const Omega::Math::Matrix4> boneMatrices) const
+{
+	const auto box = bounds.GetBox(boneMatrices);
+	return box && Omega::Math::Intersect(frustum, Omega::Math::TransformBox(*box, world));
 }
 
 void Model::Draw() const

@@ -81,6 +81,7 @@ private:
 	Omega::Graphics::Model mModel2;
 	Omega::Graphics::Model mModel3;
 	bool mIsSkeleton = false;
+	int mDrawnModels = 0;
 	Omega::Math::Vector3 mModelStartPosition;
 	Omega::Math::Vector3 mModel2_StartPosition;
 	Omega::Math::Vector3 mModel3_StartPosition;
