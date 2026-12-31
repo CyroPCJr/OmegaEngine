@@ -28,6 +28,6 @@ target_include_directories(OmegaEngine
 )
 target_precompile_headers(OmegaEngine PRIVATE Src/Precompiled.h)
 target_link_libraries(OmegaEngine
-	PUBLIC Omega::AI Omega::Graphics Omega::Input Omega::Physics imgui::imgui
+	PUBLIC Omega::AI Omega::Audio Omega::Graphics Omega::Input Omega::Physics imgui::imgui
 	PRIVATE SDL3::SDL3
 )
