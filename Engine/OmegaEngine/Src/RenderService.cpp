@@ -23,6 +23,7 @@ void RenderService::Initialize()
 	mSampler.Initialize(Sampler::Filter::Anisotropic, Sampler::AddressMode::Wrap);
 	mTransformBuffer.Initialize();
 	mLightBuffer.Initialize();
+	mLocalLightBuffer.Initialize();
 	mMaterialBuffer.Initialize();
 	mSettingsBuffer.Initialize();
 	mShadowBuffer.Initialize();
@@ -42,6 +43,7 @@ void RenderService::Terminate()
 	mShadowBuffer.Terminate();
 	mSettingsBuffer.Terminate();
 	mMaterialBuffer.Terminate();
+	mLocalLightBuffer.Terminate();
 	mLightBuffer.Terminate();
 	mTransformBuffer.Terminate();
 	mSampler.Terminate();
@@ -51,6 +53,7 @@ void RenderService::Terminate()
 
 void RenderService::Render()
 {
+	mDrawnCount = 0;
 	if (mComponents.empty()) return;
 
 	const auto* cameraService = GetWorld().GetService<CameraService>();
@@ -59,6 +62,7 @@ void RenderService::Render()
 
 	const Camera& camera = cameraService->GetActiveCamera();
 	const Matrix4 viewProjection = camera.GetViewMatrix() * camera.GetPerspectiveMatrix();
+	const Frustum frustum = Frustum::FromViewProjection(viewProjection);
 
 	mVertexShader.Bind();
 	mPixelShader.Bind();
@@ -68,6 +72,8 @@ void RenderService::Render()
 	mLightBuffer.Update(mDirectionalLight);
 	mLightBuffer.BindVS(1);
 	mLightBuffer.BindPS(1);
+	mLocalLightBuffer.Update(mLocalLights);
+	mLocalLightBuffer.BindPS(6);
 	mMaterialBuffer.BindVS(2);
 	mMaterialBuffer.BindPS(2);
 	mSettingsBuffer.Update({});
@@ -80,14 +86,16 @@ void RenderService::Render()
 	{
 		const GameObject& gameObject = component->GetOwner();
 		Matrix4 world = gameObject.GetComponent<TransformComponent>()->GetWorldMatrix();
-		mTransformBuffer.Update({ Transpose(world), Transpose(world * viewProjection), camera.GetPosition() });
-		mMaterialBuffer.Update(component->material);
-
 		std::span<const Matrix4> boneTransforms = component->GetBindPose();
 		if (const auto* animator = gameObject.GetComponent<AnimatorComponent>(); animator != nullptr && !animator->GetPose().empty())
 		{
 			boneTransforms = animator->GetPose();
 		}
+		if (!component->GetModel()->IsVisible(frustum, world, boneTransforms)) continue;
+
+		++mDrawnCount;
+		mTransformBuffer.Update({ Transpose(world), Transpose(world * viewProjection), camera.GetPosition() });
+		mMaterialBuffer.Update(component->material);
 		if (!boneTransforms.empty())
 		{
 			OMEGAASSERT(boneTransforms.size() <= MAX_BONES, "[RenderService] -- The model has too many bones: %zu", boneTransforms.size());

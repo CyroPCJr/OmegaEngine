@@ -255,6 +255,60 @@ namespace EngineTest
 		EXPECT_GT(CountPixels(true), 1000u);
 	}
 
+	TEST_F(ModelSceneTest, SkipsTheModelsOutsideOfTheView)
+	{
+		size_t drawn = 0;
+		size_t drawnAfterMoving = 0;
+		ASSERT_NO_FATAL_FAILURE(DrawScene({
+			[&]
+			{
+				InitializeWorld();
+				CreateDancer({ 7.0f, -5.0f, 0.0f }, true);
+				CreateDancer({ 30.0f, -5.0f, 0.0f }, true); // too far to the right
+				CreateDancer({ 0.0f, -5.0f, -40.0f }, false); // behind the camera
+				auto& camera = mWorld.GetService<CameraService>()->GetActiveCamera();
+				auto* renderService = mWorld.GetService<RenderService>();
+				camera.SetPosition({ 30.0f, 0.0f, -17.0f });
+				mWorld.Render();
+				drawnAfterMoving = renderService->GetDrawnCount();
+				camera.SetPosition({ 0.0f, 0.0f, -17.0f });
+			},
+			[&]
+			{
+				mWorld.Render();
+				drawn = mWorld.GetService<RenderService>()->GetDrawnCount();
+			},
+			[&] { mWorld.Terminate(); }
+		}));
+		if (IsSkipped()) return;
+		EXPECT_EQ(drawn, 1u);
+		EXPECT_EQ(drawnAfterMoving, 1u);
+		EXPECT_GT(CountPixels(true), 1000u);
+	}
+
+	TEST_F(ModelSceneTest, LocalLightsReachTheModels)
+	{
+		ASSERT_NO_FATAL_FAILURE(DrawScene({
+			[&]
+			{
+				InitializeWorld();
+				CreateDancer({ -6.0f, -5.0f, 0.0f }, false);
+				CreateDancer({ 6.0f, -5.0f, 0.0f }, false);
+				auto* renderService = mWorld.GetService<RenderService>();
+				renderService->SetDirectionalLight({ Vector3::ZAxis, 0.0f, Colors::Black, Colors::Black, Colors::Black });
+				PointLight light;
+				light.position = { 6.0f, 0.0f, -5.0f };
+				light.range = 9.0f; // the left dancer is at 13
+				EXPECT_TRUE(renderService->GetLocalLights().Add(light));
+			},
+			[&] { mWorld.Render(); },
+			[&] { mWorld.Terminate(); }
+		}));
+		if (IsSkipped()) return;
+		EXPECT_EQ(CountPixels(false), 0u);
+		EXPECT_GT(CountPixels(true), 1000u);
+	}
+
 	TEST_F(ModelSceneTest, AnimatorChangesThePose)
 	{
 		std::vector<uint32_t> pixels[3];
