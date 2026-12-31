@@ -943,6 +943,68 @@ namespace GraphicsTest
 		ExpectColor(GetPixel(-0.5f, 0.0f), BACKGROUND, 0);
 	}
 
+	TEST_F(GraphicsSystemTest, LocalLightsReachOnlyTheirRange)
+	{
+		StandardEffect effect;
+		InitializeBoneSquare(mFirst, -0.5f, 0.0f, 0, 0.0f);
+		InitializeBoneSquare(mSecond, 0.5f, 0.0f, 0, 0.0f);
+		TypedConstantBuffer<LocalLights> buffer;
+		buffer.Initialize();
+		constexpr DirectionalLight NO_LIGHT{ { 0.0f, 0.0f, 1.0f }, 0.0f, Colors::Black, Colors::Black, Colors::Black };
+		const auto draw = [&](const LocalLights& lights)
+		{
+			DrawFrame([&]
+			{
+				effect.Bind(NO_LIGHT, WHITE_MATERIAL);
+				effect.transform.Update({});
+				buffer.Update(lights);
+				buffer.BindPS(6);
+				mFirst.Draw();
+				mSecond.Draw();
+			});
+		};
+		const Pixel dark = BACKGROUND;
+
+		// One unit in front of each square, which is half of the range: (1 - 0.5 * 0.5) squared is 0.5625
+		LocalLights lights;
+		ASSERT_TRUE(lights.Add(PointLight{ { -0.5f, 0.0f, -0.5f }, 2.0f, Colors::Black, Colors::Red }));
+		ASSERT_NO_FATAL_FAILURE(draw(lights));
+		ExpectColor(GetPixel(-0.5f, 0.0f), { 143, 0, 0, 255 }, 3);
+
+		// Too far from both
+		lights.pointLights[0].range = 0.9f;
+		ASSERT_NO_FATAL_FAILURE(draw(lights));
+		ExpectColor(GetPixel(-0.5f, 0.0f), dark, 0);
+		ExpectColor(GetPixel(0.5f, 0.0f), dark, 0);
+
+		// Behind the squares
+		lights.pointLights[0].range = 2.0f;
+		lights.pointLights[0].position.z = 1.5f;
+		ASSERT_NO_FATAL_FAILURE(draw(lights));
+		ExpectColor(GetPixel(-0.5f, 0.0f), dark, 0);
+
+		// The cone reaches only the right square, and the last place works too
+		lights.Clear();
+		SpotLight spot;
+		spot.position = { 0.5f, 0.0f, -0.5f };
+		spot.range = 2.0f;
+		spot.direction = { 0.0f, 0.0f, 3.0f }; // any length
+		spot.diffuse = Colors::Black;
+		spot.specular = Colors::Black;
+		while (lights.Add(spot)) {}
+		ASSERT_EQ(lights.spotLightCount, LocalLights::MAX_COUNT);
+		lights.spotLights[LocalLights::MAX_COUNT - 1].specular = Colors::Lime;
+		ASSERT_NO_FATAL_FAILURE(draw(lights));
+		ExpectColor(GetPixel(0.5f, 0.0f), { 0, 143, 0, 255 }, 3);
+		ExpectColor(GetPixel(-0.5f, 0.0f), dark, 0);
+
+		// Turned away
+		lights.spotLights[LocalLights::MAX_COUNT - 1].direction = { 0.0f, 0.0f, -1.0f };
+		ASSERT_NO_FATAL_FAILURE(draw(lights));
+		ExpectColor(GetPixel(0.5f, 0.0f), dark, 0);
+		buffer.Terminate();
+	}
+
 	TEST_F(GraphicsSystemTest, ModelFollowsItsAnimation)
 	{
 		StandardEffect effect;

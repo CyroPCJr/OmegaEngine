@@ -39,6 +39,40 @@ cbuffer ShadowBuffer : register(b4)
 	matrix WVPLight;
 }
 
+// The same as in LightTypes.h
+#define MAX_LOCAL_LIGHTS 8
+
+struct PointLight
+{
+	float3 position;
+	float range;
+	float4 diffuse;
+	float4 specular;
+};
+
+struct SpotLight
+{
+	float3 position;
+	float range;
+	float3 direction;
+	float innerAngle;
+	float outerAngle;
+	float padding0;
+	float padding1;
+	float padding2;
+	float4 diffuse;
+	float4 specular;
+};
+
+// The counts come first, so that they are zero when nothing is bound
+cbuffer LocalLightBuffer : register(b6)
+{
+	int PointLightCount;
+	int SpotLightCount;
+	PointLight PointLights[MAX_LOCAL_LIGHTS];
+	SpotLight SpotLights[MAX_LOCAL_LIGHTS];
+}
+
 // Constant buffer 5, up to 256 bones. It is larger than SDL accepts, so it is a structured buffer (t16 + 5).
 StructuredBuffer<matrix> boneTransforms : register(t21);
 
@@ -91,6 +125,7 @@ struct VS_OUTPUT
 	float3 dirToView : TEXCOORD2;
 	float2 texCoord	: TEXCOORD3;
 	float4 positionNDC : TEXCOORD4;
+	float3 worldPosition : TEXCOORD5;
 };
 
 VS_OUTPUT VS(VS_INPUT input)
@@ -115,11 +150,36 @@ VS_OUTPUT VS(VS_INPUT input)
 	output.dirToLight = -LightDirection;
 	output.dirToView = normalize(ViewPosition - worldPosition);
 	output.texCoord = input.texCoord;
+	output.worldPosition = worldPosition;
 
 	if (useShadow)
         output.positionNDC = mul(float4(localPosition, 1.0f), toNDCLight);
 
 	return output;
+}
+
+// Adds what a light at some position gives to this point. The strength is less than one outside of the full light.
+void AddLocalLight(float3 toLight, float range, float strength, float3 lightDiffuse, float3 lightSpecular,
+	float3 normal, float3 dirToView, inout float3 diffuse, inout float3 specular)
+{
+	float distanceToLight = length(toLight);
+	if (distanceToLight >= range || strength <= 0.0f)
+		return;
+
+	float3 dirToLight = toLight / max(distanceToLight, 0.0001f);
+	float diffuseIntensity = saturate(dot(dirToLight, normal));
+	if (diffuseIntensity <= 0.0f)
+		return;
+
+	// Smooth, and exactly zero at the range
+	float distanceRatio = distanceToLight / range;
+	float attenuation = 1.0f - distanceRatio * distanceRatio;
+	attenuation *= attenuation * strength;
+
+	float3 halfAngle = normalize(dirToLight + dirToView);
+	float specularIntensity = pow(saturate(dot(halfAngle, normal)), MaterialPower);
+	diffuse += attenuation * diffuseIntensity * lightDiffuse;
+	specular += attenuation * specularIntensity * lightSpecular;
 }
 
 float4 PS(VS_OUTPUT input) : SV_Target
@@ -181,6 +241,28 @@ float4 PS(VS_OUTPUT input) : SV_Target
 				color = ambient * textureColor;
 		}
 	}
+
+	// After the shadow, which is only of the directional light
+	float3 localDiffuse = 0.0f;
+	float3 localSpecular = 0.0f;
+	for (int i = 0; i < min(PointLightCount, MAX_LOCAL_LIGHTS); ++i)
+	{
+		PointLight light = PointLights[i];
+		AddLocalLight(light.position - input.worldPosition, light.range, 1.0f, light.diffuse.rgb, light.specular.rgb,
+			normal, dirToView, localDiffuse, localSpecular);
+	}
+	for (int j = 0; j < min(SpotLightCount, MAX_LOCAL_LIGHTS); ++j)
+	{
+		SpotLight light = SpotLights[j];
+		float3 toLight = light.position - input.worldPosition;
+		float cosAngle = dot(-toLight, light.direction) / max(length(toLight) * length(light.direction), 0.0001f);
+		float cosOuter = cos(light.outerAngle);
+		float cone = saturate((cosAngle - cosOuter) / max(cos(light.innerAngle) - cosOuter, 0.0001f));
+		AddLocalLight(toLight, light.range, cone, light.diffuse.rgb, light.specular.rgb,
+			normal, dirToView, localDiffuse, localSpecular);
+	}
+	color.rgb += localDiffuse * MaterialDiffuse.rgb * textureColor.rgb * brightness
+		+ localSpecular * MaterialSpecular.rgb * specularFactor;
 
 	return color;
 }

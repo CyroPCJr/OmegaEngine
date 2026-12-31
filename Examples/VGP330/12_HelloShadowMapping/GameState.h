@@ -69,11 +69,14 @@ private:
 
 	TransformBuffer mTransformBuffer;
 	LightBuffer mLightBuffer;
+	Omega::Graphics::TypedConstantBuffer<Omega::Graphics::LocalLights> mLocalLightBuffer;
 	MaterialBuffer mMaterialBuffer;
 	SettingsBuffer mSettingsBuffer;
 	PostProcessingSettingsBuffer mPostProcessingSettingsBuffer;
 
 	Omega::Graphics::DirectionalLight mDirectionalLight;
+	Omega::Graphics::LocalLights mLocalLights;
+	bool mNight = false; // a weak directional light, with point and spot lights
 	Omega::Graphics::Material mMaterial;
 
 	Omega::Graphics::VertexShader mVertexShader;

@@ -116,6 +116,7 @@ Open the folder and install the recommended extensions. Run the task `Conan: ins
   * Implemented smooth transitions between the animations of a model with `Animator::PlayAnimation(index, blendTime)`. `ModelLoader::AddAnimations` takes them from other files of the same character.
   * Implemented support to draw Skeletal using `SimpleDraw` with Debug UI (Dear ImGui).
   * Implemented Camera witch allow to move around and oriented into the world view.
+  * Implemented directional, point and spot lights in `Standard.fx`. The point and spot ones go in `LocalLights`, in the constant buffer 6 of the pixel shader.
   * Material: Support `Textures`, `Colors`,`LightTypes`, `Material` and `Sampler`.
 * Mesh:
   * Implemented `MeshBuilder` withc allowed to rendere differents shapres such as: `Cube`,`Plane`, `Sphere`, `Quads` and `Cylinder`.
