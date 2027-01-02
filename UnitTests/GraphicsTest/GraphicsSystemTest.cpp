@@ -634,7 +634,7 @@ namespace GraphicsTest
 
 	TEST_F(GraphicsSystemTest, RenderTargetGoesBackToTheOneBefore)
 	{
-		// The triangles of the screen, to see the first target
+		// The whole screen, to see the first target
 		const VertexPX quad[] =
 		{
 			{ { -1.0f, 1.0f, 0.5f }, 0.0f, 0.0f }, { { 1.0f, 1.0f, 0.5f }, 1.0f, 0.0f }, { { 1.0f, -1.0f, 0.5f }, 1.0f, 1.0f },
@@ -642,7 +642,8 @@ namespace GraphicsTest
 		};
 		mFirst.Initialize(quad, 6u);
 		mMeshes.push_back(&mFirst);
-		InitializeRect(mSecond, 0.25f, 0.75f, 0.1f, Colors::Blue);
+		// Behind the quad, so that it is hidden if it goes to the back buffer by mistake
+		InitializeRect(mSecond, 0.25f, 0.75f, 0.9f, Colors::Blue);
 		VertexShader vertexShader;
 		PixelShader pixelShader;
 		ASSERT_TRUE(vertexShader.Initialize("PostProcessing.fx", VertexPX::Format));
