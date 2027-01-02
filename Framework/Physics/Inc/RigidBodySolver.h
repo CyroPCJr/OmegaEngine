@@ -63,6 +63,7 @@ namespace Omega::Physics
 			Math::Vector3 armA;
 			Math::Vector3 normal;
 			std::array<float, 3> impulses{}; // of the normal and of the tangents
+			size_t order = 0; // in which it was found
 		};
 
 		struct Interval

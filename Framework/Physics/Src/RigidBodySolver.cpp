@@ -2,6 +2,8 @@
 #include "RigidBodySolver.h"
 #include "Collision.h"
 
+#include <tuple>
+
 using namespace Omega::Math;
 using namespace Omega::Physics;
 
@@ -245,9 +247,11 @@ void RigidBodySolver::KeepImpulses()
 	for (const ContactPoint& contact : mContacts)
 	{
 		mOldContacts.push_back({ mEntries[contact.a].body, mEntries[contact.b].body, contact.armA, contact.normal.direction,
-			{ contact.normal.impulse, contact.tangents[0].impulse, contact.tangents[1].impulse } });
+			{ contact.normal.impulse, contact.tangents[0].impulse, contact.tangents[1].impulse }, mOldContacts.size() });
 	}
-	std::ranges::sort(mOldContacts, {}, GetBodies<OldContact>);
+	// The contacts of the same bodies stay in the order in which they were found. Otherwise it would depend on where the
+	// bodies are in the memory, and so would the contact that ReuseImpulses picks when two of them are equally close.
+	std::ranges::sort(mOldContacts, {}, [](const OldContact& contact) { return std::tuple{ contact.a, contact.b, contact.order }; });
 }
 
 void RigidBodySolver::SolveContacts()
