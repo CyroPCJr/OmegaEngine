@@ -65,7 +65,10 @@ namespace
 			auto& materialData = model.materialData.emplace_back();
 			char name[128]{};
 			if (fscanf(file, "DiffuseMapName %127s\n", name) != 1) return false;
-			materialData.diffuseMapName = name;
+			if (std::string_view(name) != "<none>") // what ModelImporter writes for a material without a texture
+			{
+				materialData.diffuseMapName = name;
+			}
 			if (!MeshIO::Read(file, materialData.material)) return false;
 		}
 		return std::ranges::all_of(model.meshData, [&](const auto& meshData) { return meshData.materialIndex < numMaterials; });

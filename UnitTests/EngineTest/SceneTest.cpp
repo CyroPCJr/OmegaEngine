@@ -255,6 +255,44 @@ namespace EngineTest
 		EXPECT_GT(CountPixels(true), 1000u);
 	}
 
+	TEST_F(ModelSceneTest, ModelWithoutTextureShowsItsMaterial)
+	{
+		// The ground, with the texture removed in the same way as ModelImporter writes it
+		const auto folder = std::filesystem::temp_directory_path() / "OmegaModelWithoutTexture";
+		ASSERT_NO_FATAL_FAILURE(DrawScene({
+			[&]
+			{
+				std::filesystem::create_directories(folder);
+				for (const char* extension : { "model", "materialData", "skeleton", "animset" })
+				{
+					const auto source = std::filesystem::path("../../Assets/Models/Ground/Ground.model").replace_extension(extension);
+					std::ifstream input(source);
+					std::ofstream output(folder / source.filename());
+					for (std::string line; std::getline(input, line);)
+					{
+						output << (line.starts_with("DiffuseMapName") ? "DiffuseMapName <none>" : line) << '\n';
+					}
+				}
+
+				InitializeWorld();
+				mWorld.Create("Ground", [&folder](GameObject& object)
+				{
+					// In front of the camera and facing it
+					object.AddComponent<TransformComponent>()->rotation = Quaternion::RotationAxis(Vector3::XAxis, -90.0f * Constants::DegToRad);
+					auto* model = object.AddComponent<ModelComponent>();
+					model->fileName = (folder / "Ground.model").string();
+					model->material.ambient = Colors::Red;
+					model->material.specular = Colors::Black;
+				});
+				std::filesystem::remove_all(folder);
+			},
+			[&] { mWorld.Render(); },
+			[&] { mWorld.Terminate(); }
+		}));
+		if (IsSkipped()) return;
+		EXPECT_TRUE(std::ranges::all_of(SceneState::sPixels, [](uint32_t pixel) { return (pixel & 0x00ffffffu) != 0; })); // not black, whatever the alpha is
+	}
+
 	TEST_F(ModelSceneTest, SkipsTheModelsOutsideOfTheView)
 	{
 		size_t drawn = 0;

@@ -109,6 +109,15 @@ namespace GraphicsTest
 		EXPECT_EQ(count, 7);
 	}
 
+	TEST_F(ModelLoaderTest, ReadsMaterialWithoutTexture)
+	{
+		ASSERT_TRUE(LoadModel());
+		EXPECT_FALSE(mModel.materialData.front().diffuseMapName.empty());
+		ReplaceLine("materialData", "DiffuseMapName", "DiffuseMapName <none>");
+		ASSERT_TRUE(LoadModel());
+		EXPECT_TRUE(mModel.materialData.front().diffuseMapName.empty());
+	}
+
 	TEST_F(ModelLoaderTest, RejectsCutModel)
 	{
 		ExpectCutFileFails("model", [this] { return LoadModel(); });
