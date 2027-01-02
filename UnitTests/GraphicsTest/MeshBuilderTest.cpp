@@ -44,6 +44,26 @@ namespace GraphicsTest
 		}
 	}
 
+	TEST(MeshBuilderTest, PlaneCoversItsAreaOnce)
+	{
+		const Mesh plane = MeshBuilder::CreatePlane(10.0f, 5, 5);
+		ASSERT_EQ(plane.vertices.size(), 25u);
+		ASSERT_EQ(plane.indices.size(), 4u * 4u * 6u);
+
+		float area = 0.0f;
+		for (size_t i = 0; i < plane.indices.size(); i += 3)
+		{
+			ASSERT_LT(std::max({ plane.indices[i], plane.indices[i + 1], plane.indices[i + 2] }), plane.vertices.size()) << "triangle " << i / 3;
+			const Vector3& a = plane.vertices[plane.indices[i]].position;
+			const Vector3& b = plane.vertices[plane.indices[i + 1]].position;
+			const Vector3& c = plane.vertices[plane.indices[i + 2]].position;
+			const Vector3 normal = Cross(b - a, c - a);
+			EXPECT_GT(normal.y, 0.0f) << "triangle " << i / 3;
+			area += Magnitude(normal) * 0.5f;
+		}
+		EXPECT_NEAR(area, 100.0f, 0.001f);
+	}
+
 	TEST(MeshBuilderTest, SkinnedMeshHasNoWeights)
 	{
 		const Mesh plane = MeshBuilder::CreatePlane(10.0f, 2, 2);
