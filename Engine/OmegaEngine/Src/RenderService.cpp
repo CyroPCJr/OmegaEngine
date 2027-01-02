@@ -49,6 +49,31 @@ namespace
 		}
 		return count;
 	}
+
+	float GetLargestScale(const Matrix4& world)
+	{
+		const float x = MagnitudeSqr(Vector3{ world._11, world._12, world._13 });
+		const float y = MagnitudeSqr(Vector3{ world._21, world._22, world._23 });
+		const float z = MagnitudeSqr(Vector3{ world._31, world._32, world._33 });
+		return sqrtf(std::max({ x, y, z }));
+	}
+
+	// From world space to the space of a model with this scale
+	float GetLodError(float scale, float worldError)
+	{
+		return scale > 0.0f ? worldError / scale : 0.0f;
+	}
+
+	// The size of a pixel of the screen at the point of the box that is closest to the camera, in world space
+	float GetPixelSize(const Camera& camera, const AABB& box)
+	{
+		const Vector3 direction = camera.GetDirection();
+		const float toCenter = Dot(box.center - camera.GetPosition(), direction);
+		const float toBorder = Abs(direction.x) * box.extend.x + Abs(direction.y) * box.extend.y + Abs(direction.z) * box.extend.z;
+		const float depth = std::max(toCenter - toBorder, camera.GetNearPlane());
+		const auto height = static_cast<float>(GraphicsSystem::Get()->get().GetBackBufferHeight());
+		return 2.0f * depth / (camera.GetPerspectiveMatrix()._22 * height);
+	}
 }
 
 META_DERIVED_BEGIN(RenderService, Service)
@@ -152,7 +177,7 @@ void RenderService::Render()
 		mLocalLightBuffer.Update(lights);
 
 		item.component->BindBones();
-		item.component->GetModel()->Draw();
+		item.component->GetModel()->Draw(GetLodError(item.scale, mLodPixelError * GetPixelSize(camera, item.box)));
 	}
 
 	if (settings.useShadow != 0)
@@ -173,6 +198,7 @@ void RenderService::CollectItems(const Frustum& frustum)
 		item.component = component;
 		item.world = component->mTransform->GetWorldMatrix();
 		item.box = TransformBox(*box, item.world);
+		item.scale = GetLargestScale(item.world);
 		item.visible = Intersect(frustum, item.box);
 		if (item.visible)
 		{
@@ -258,10 +284,7 @@ RenderService::SettingsData RenderService::DrawShadowMap(const Camera& camera)
 
 		mShadowBuffer.Update(Transpose(item.world * mShadowViewProjection));
 		item.component->BindBones();
-		for (const MeshBuffer& meshBuffer : item.component->GetModel()->meshBuffers)
-		{
-			meshBuffer.Draw();
-		}
+		item.component->GetModel()->DrawDepth(GetLodError(item.scale, mShadowSettings.lodPixelError * shadowCamera.GetPixelSize()));
 	}
 	mShadowMap.EndRender();
 

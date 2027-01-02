@@ -8,6 +8,7 @@ add_library(OmegaGraphicsData STATIC
 	Src/AnimationUtil.cpp
 	Src/MeshBuilder.cpp
 	Src/MeshIO.cpp
+	Src/MeshLods.cpp
 	Src/ModelBounds.cpp
 	Src/ModelLoader.cpp
 	Src/ObjLoader.cpp
@@ -20,7 +21,10 @@ add_library(Omega::GraphicsData ALIAS OmegaGraphicsData)
 
 target_include_directories(OmegaGraphicsData PRIVATE Inc)
 target_precompile_headers(OmegaGraphicsData PRIVATE Src/Precompiled.h)
-target_link_libraries(OmegaGraphicsData PUBLIC Omega::Math)
+target_link_libraries(OmegaGraphicsData
+	PUBLIC Omega::Math
+	PRIVATE meshoptimizer::meshoptimizer
+)
 
 # The Dear ImGui package has these two backends only as source files.
 set(IMGUI_BACKENDS_DIR "" CACHE PATH "Folder with the backends of Dear ImGui")

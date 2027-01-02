@@ -16,12 +16,15 @@ namespace Omega
 	public:
 		META_DERIVED_DECLARE
 
+		static constexpr float DEFAULT_LOD_PIXEL_ERROR = 0.25f;
+
 		struct ShadowSettings
 		{
 			bool enabled = true;
 			float distance = 60.0f; // from the camera. A shorter one makes sharper shadows.
 			uint32_t mapSize = 2048; // in pixels. A larger one makes sharper shadows, but costs more.
 			float bias = 2.0f; // in pixels of the map. Too little makes stripes, and too much separates the shadow from the object.
+			float lodPixelError = 1.0f; // the same as SetLodPixelError, in pixels of the map
 		};
 
 		void Initialize() override;
@@ -44,6 +47,11 @@ namespace Omega
 		// Together with the components, there is no limit of lights in the world, but each object receives only the closest
 		// LocalLights::MAX_COUNT of each type.
 		Graphics::LocalLights& GetLocalLights() noexcept { return mLocalLights; }
+
+		// Distant objects have fewer triangles, as long as their surface stays closer than this to the original, in pixels of
+		// the screen. With too much, a face can come out of its hood. Zero always draws all the triangles.
+		void SetLodPixelError(float pixels) noexcept { mLodPixelError = pixels; }
+		float GetLodPixelError() const noexcept { return mLodPixelError; }
 
 		// How many objects the last Render drew
 		size_t GetDrawnCount() const noexcept { return mDrawnCount; }
@@ -69,6 +77,7 @@ namespace Omega
 			const ModelComponent* component = nullptr;
 			Math::Matrix4 world;
 			Math::AABB box; // in world space
+			float scale = 1.0f; // the largest of the three axes
 			bool visible = false;
 			bool castsShadow = false;
 		};
@@ -109,6 +118,7 @@ namespace Omega
 		Graphics::TypedConstantBuffer<SettingsData> mSettingsBuffer;
 		Graphics::TypedConstantBuffer<Math::Matrix4> mShadowBuffer;
 
+		float mLodPixelError = DEFAULT_LOD_PIXEL_ERROR;
 		ShadowSettings mShadowSettings;
 		Graphics::RenderTarget mShadowMap;
 		uint32_t mShadowMapSize = 0; // zero until something needs it

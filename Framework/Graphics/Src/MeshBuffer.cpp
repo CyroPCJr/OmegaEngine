@@ -101,3 +101,12 @@ void MeshBuffer::Draw(uint32_t firstVertex, uint32_t vertexCount) const
 		context->Draw({ mVertexBuffer, nullptr, mVertexSize, firstVertex, vertexCount, mTopology });
 	}
 }
+
+void MeshBuffer::DrawIndices(uint32_t firstIndex, uint32_t indexCount) const
+{
+	OMEGAASSERT(firstIndex + indexCount <= mIndiceCount, "[MeshBuffer] There are only %u indices.", mIndiceCount);
+	if (GpuContext* context = GetGpuContext(); context != nullptr && mIndexBuffer != nullptr)
+	{
+		context->Draw({ mVertexBuffer, mIndexBuffer, mVertexSize, firstIndex, indexCount, mTopology });
+	}
+}

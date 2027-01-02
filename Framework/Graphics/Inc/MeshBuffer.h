@@ -46,6 +46,8 @@ namespace Omega::Graphics
 		void Draw() const;
 		// Only some of the vertices, without the indices
 		void Draw(uint32_t firstVertex, uint32_t vertexCount) const;
+		// Only some of the indices
+		void DrawIndices(uint32_t firstIndex, uint32_t indexCount) const;
 
 		uint32_t GetMaxVertexCount() const noexcept { return mVertexBuffer != nullptr ? mMaxVertexCount : 0u; }
 

@@ -384,6 +384,43 @@ namespace EngineTest
 		EXPECT_EQ(disabled.right, off.right);
 	}
 
+	TEST_F(ShadowSceneTest, LodsChangeOnlyWhatIsAllowed)
+	{
+		const auto draw = [&](float pixelError, float shadowPixelError)
+		{
+			Draw([&]
+			{
+				CreateDancer(Vector3::Zero, true);
+				auto* renderService = mWorld.GetService<RenderService>();
+				renderService->SetLodPixelError(pixelError);
+				RenderService::ShadowSettings settings;
+				settings.lodPixelError = shadowPixelError;
+				renderService->SetShadowSettings(settings);
+			});
+			return SceneState::sPixels;
+		};
+		// How many pixels have a color that is clearly different
+		const auto countChanges = [](const std::vector<uint32_t>& first, const std::vector<uint32_t>& second)
+		{
+			size_t count = 0;
+			for (size_t i = 0; i < first.size() && i < second.size(); ++i)
+			{
+				count += std::abs(static_cast<int>(first[i] & 0xffu) - static_cast<int>(second[i] & 0xffu)) > 64;
+			}
+			return count;
+		};
+
+		const auto original = draw(0.0f, 0.0f);
+		if (HasFailure() || IsSkipped()) return;
+		const auto normal = draw(RenderService::DEFAULT_LOD_PIXEL_ERROR, RenderService::ShadowSettings().lodPixelError);
+		const auto wrongModel = draw(100.0f, 0.0f);
+		const auto wrongShadow = draw(0.0f, 1000.0f);
+		const size_t allowed = countChanges(original, normal);
+		EXPECT_LT(allowed, original.size() / 1000);
+		EXPECT_GT(countChanges(original, wrongModel), allowed);
+		EXPECT_GT(countChanges(original, wrongShadow), allowed);
+	}
+
 	TEST_F(ShadowSceneTest, ModelsOutsideOfTheViewCastShadows)
 	{
 		size_t drawn = 0;

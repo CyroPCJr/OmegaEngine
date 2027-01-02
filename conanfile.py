@@ -33,6 +33,7 @@ class OmegaEngineRecipe(ConanFile):
         self.requires("sdl/3.4.16")
         self.requires("imgui/1.93.1-docking")
         self.requires("miniaudio/0.11.26")
+        self.requires("meshoptimizer/1.3")
         self.requires("stb/cci.20230920")  # the version that Assimp uses
 
     def build_requirements(self):

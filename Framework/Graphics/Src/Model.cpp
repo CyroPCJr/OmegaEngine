@@ -17,9 +17,13 @@ bool Model::Initialize(const std::filesystem::path& fileName)
 
 	bounds.Initialize(*this);
 	meshBuffers.resize(meshData.size());
+	lods.resize(meshData.size());
 	for (size_t i = 0; i < meshData.size(); ++i)
 	{
-		meshBuffers[i].Initialize(meshData[i].mesh);
+		const auto& mesh = meshData[i].mesh;
+		lods[i].Initialize(mesh);
+		const auto& indices = lods[i].GetIndices();
+		meshBuffers[i].Initialize(mesh.vertices.data(), static_cast<unsigned int>(mesh.vertices.size()), indices.data(), static_cast<unsigned int>(indices.size()));
 	}
 
 	diffuseMaps.resize(materialData.size());
@@ -40,6 +44,7 @@ void Model::Terminate()
 		buffer.Terminate();
 	}
 	meshBuffers.clear();
+	lods.clear();
 	diffuseMaps.clear(); // while there is still a GPU device
 }
 
@@ -49,13 +54,23 @@ bool Model::IsVisible(const Omega::Math::Frustum& frustum, const Omega::Math::Ma
 	return box && Omega::Math::Intersect(frustum, Omega::Math::TransformBox(*box, world));
 }
 
-void Model::Draw() const
+void Model::Draw(float maxError) const
 {
 	for (size_t i = 0; i < meshBuffers.size(); ++i)
 	{
 		const auto& diffuseMap = diffuseMaps[meshData[i].materialIndex];
 		diffuseMap->BindVS();
 		diffuseMap->BindPS();
-		meshBuffers[i].Draw();
+		const MeshLods::Lod& lod = lods[i].Select(maxError);
+		meshBuffers[i].DrawIndices(lod.firstIndex, lod.indexCount);
+	}
+}
+
+void Model::DrawDepth(float maxError) const
+{
+	for (size_t i = 0; i < meshBuffers.size(); ++i)
+	{
+		const MeshLods::Lod& lod = lods[i].SelectDepth(maxError);
+		meshBuffers[i].DrawIndices(lod.firstIndex, lod.indexCount);
 	}
 }
