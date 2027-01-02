@@ -119,20 +119,27 @@ namespace Omega::Graphics
 		SDL_GPUGraphicsPipeline* GetPipeline(const PipelineKey& key);
 		SDL_GPUGraphicsPipeline* CreatePipeline(const PipelineKey& key) const;
 
-		SDL_GPUCommandBuffer* GetUploadCommands();
+		// All the copies go in one pass, because on Metal each pass has a cost of its own
+		SDL_GPUCopyPass* GetUploadPass();
+		void EndUploadPass();
 		void SubmitUploads();
 
 		SDL_GPUDevice* mDevice = nullptr;
 		SDL_GPUTextureFormat mDepthFormat = SDL_GPU_TEXTUREFORMAT_INVALID;
 		SDL_GPUCommandBuffer* mCommands = nullptr;
 		SDL_GPUCommandBuffer* mUploadCommands = nullptr;
+		SDL_GPUCopyPass* mUploadPass = nullptr;
 		uint64_t mUploadSize = 0;
 		SDL_GPURenderPass* mPass = nullptr;
 
-		Target mTarget;
-		std::vector<Target> mPreviousTargets;
-		SDL_FColor mClearColor{};
-		bool mNeedsClear = false;
+		struct TargetState
+		{
+			Target target;
+			SDL_FColor clearColor{};
+			bool needsClear = false; // until the first draw, which clears it without another pass
+		};
+		TargetState mTarget;
+		std::vector<TargetState> mPreviousTargets;
 
 		// What Direct3D 11 does with an empty slot: textures are black, constants are zero, and samplers have a default
 		SDL_GPUTexture* mEmptyTexture = nullptr;

@@ -182,17 +182,15 @@ bool GpuContext::EndFrame()
 void GpuContext::SetTarget(const Target& target, const SDL_FColor* clearColor)
 {
 	EndPass();
-	mTarget = target;
-	mNeedsClear = clearColor != nullptr;
-	if (clearColor != nullptr)
-	{
-		mClearColor = *clearColor;
-	}
+	mTarget = { target, clearColor != nullptr ? *clearColor : SDL_FColor{}, clearColor != nullptr };
 }
 
 void GpuContext::PushTarget(const Target& target, const SDL_FColor& clearColor)
 {
+	// A target that still has to be cleared waits for its first draw after PopTarget. To clear it now, the GPU would
+	// write all of it to the memory and read it back.
 	mPreviousTargets.push_back(mTarget);
+	mTarget.needsClear = false;
 	SetTarget(target, &clearColor);
 }
 
@@ -200,7 +198,8 @@ void GpuContext::PopTarget()
 {
 	OMEGAASSERT(!mPreviousTargets.empty(), "[GpuContext] There is no target to go back to.");
 	if (mPreviousTargets.empty()) return;
-	SetTarget(mPreviousTargets.back());
+	EndPass();
+	mTarget = mPreviousTargets.back();
 	mPreviousTargets.pop_back();
 }
 
@@ -216,36 +215,36 @@ bool GpuContext::BeginPass()
 	{
 		return true;
 	}
-	if (mCommands == nullptr || mTarget.color == nullptr)
+	if (mCommands == nullptr || mTarget.target.color == nullptr)
 	{
 		return false;
 	}
 
-	const SDL_GPULoadOp loadOp = mNeedsClear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+	const SDL_GPULoadOp loadOp = mTarget.needsClear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
 
 	SDL_GPUColorTargetInfo color{};
-	color.texture = mTarget.color;
-	color.clear_color = mClearColor;
+	color.texture = mTarget.target.color;
+	color.clear_color = mTarget.clearColor;
 	color.load_op = loadOp;
 	color.store_op = SDL_GPU_STOREOP_STORE;
 
 	SDL_GPUDepthStencilTargetInfo depth{};
-	depth.texture = mTarget.depth;
+	depth.texture = mTarget.target.depth;
 	depth.clear_depth = 1.0f;
 	depth.load_op = loadOp;
 	depth.store_op = SDL_GPU_STOREOP_STORE;
 	depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
 	depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
 
-	mPass = SDL_BeginGPURenderPass(mCommands, &color, 1, mTarget.depth != nullptr ? &depth : nullptr);
-	mNeedsClear = false;
+	mPass = SDL_BeginGPURenderPass(mCommands, &color, 1, mTarget.target.depth != nullptr ? &depth : nullptr);
+	mTarget.needsClear = false;
 	return mPass != nullptr || LogGpuError("Failed to begin a render pass");
 }
 
 void GpuContext::EndPass()
 {
 	// A target that nothing draws to still has to be cleared
-	if (mNeedsClear)
+	if (mTarget.needsClear)
 	{
 		BeginPass();
 	}
@@ -262,7 +261,7 @@ void GpuContext::Draw(const Mesh& mesh)
 		return;
 	}
 
-	SDL_GPUGraphicsPipeline* pipeline = GetPipeline({ vertexStage.program, pixelStage.program, mTarget.colorFormat, mTarget.depth != nullptr,
+	SDL_GPUGraphicsPipeline* pipeline = GetPipeline({ vertexStage.program, pixelStage.program, mTarget.target.colorFormat, mTarget.target.depth != nullptr,
 		mesh.vertexSize, mesh.topology, blendMode, cullMode, fillMode, useDepth });
 	if (pipeline == nullptr)
 	{
@@ -367,18 +366,31 @@ SDL_GPUGraphicsPipeline* GpuContext::CreatePipeline(const PipelineKey& key) cons
 	return pipeline;
 }
 
-SDL_GPUCommandBuffer* GpuContext::GetUploadCommands()
+SDL_GPUCopyPass* GpuContext::GetUploadPass()
 {
 	if (mUploadCommands == nullptr)
 	{
 		mUploadCommands = SDL_AcquireGPUCommandBuffer(mDevice);
 	}
-	return mUploadCommands;
+	if (mUploadPass == nullptr && mUploadCommands != nullptr)
+	{
+		mUploadPass = SDL_BeginGPUCopyPass(mUploadCommands);
+	}
+	return mUploadPass;
+}
+
+void GpuContext::EndUploadPass()
+{
+	if (mUploadPass != nullptr)
+	{
+		SDL_EndGPUCopyPass(std::exchange(mUploadPass, nullptr));
+	}
 }
 
 void GpuContext::SubmitUploads()
 {
 	mUploadSize = 0;
+	EndUploadPass();
 	if (mUploadCommands != nullptr && !SDL_SubmitGPUCommandBuffer(std::exchange(mUploadCommands, nullptr)))
 	{
 		LogGpuError("Failed to copy data to the GPU");
@@ -396,19 +408,17 @@ bool GpuContext::UploadBuffer(SDL_GPUBuffer* buffer, const void* data, uint32_t 
 
 	// Cycling gives a new copy of the buffer, so the draws already recorded keep the old data
 	void* mapped = transfer != nullptr ? SDL_MapGPUTransferBuffer(mDevice, transfer, true) : nullptr;
-	SDL_GPUCommandBuffer* commands = mapped != nullptr ? GetUploadCommands() : nullptr;
+	SDL_GPUCopyPass* copy = mapped != nullptr ? GetUploadPass() : nullptr;
 	if (mapped != nullptr)
 	{
 		std::memcpy(mapped, data, size);
 		SDL_UnmapGPUTransferBuffer(mDevice, transfer);
 	}
-	if (commands != nullptr)
+	if (copy != nullptr)
 	{
-		SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
 		const SDL_GPUTransferBufferLocation source{ transfer, 0 };
 		const SDL_GPUBufferRegion destination{ buffer, 0, size };
 		SDL_UploadToGPUBuffer(copy, &source, &destination, true);
-		SDL_EndGPUCopyPass(copy);
 	}
 	SDL_ReleaseGPUTransferBuffer(mDevice, temporary);
 
@@ -417,7 +427,7 @@ bool GpuContext::UploadBuffer(SDL_GPUBuffer* buffer, const void* data, uint32_t 
 	{
 		SubmitUploads();
 	}
-	return commands != nullptr || LogGpuError("Failed to fill a buffer");
+	return copy != nullptr || LogGpuError("Failed to fill a buffer");
 }
 
 SDL_GPUBuffer* GpuContext::CreateStorage(uint32_t size)
@@ -455,15 +465,14 @@ SDL_GPUTexture* GpuContext::CreateTexture(const void* rgbaPixels, uint32_t width
 	const SDL_GPUTransferBufferCreateInfo transferInfo{ SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, size, 0 };
 	SDL_GPUTransferBuffer* transfer = texture != nullptr ? SDL_CreateGPUTransferBuffer(mDevice, &transferInfo) : nullptr;
 	void* mapped = transfer != nullptr ? SDL_MapGPUTransferBuffer(mDevice, transfer, false) : nullptr;
-	SDL_GPUCommandBuffer* commands = mapped != nullptr ? GetUploadCommands() : nullptr;
+	SDL_GPUCopyPass* copy = mapped != nullptr ? GetUploadPass() : nullptr;
 	if (mapped != nullptr)
 	{
 		std::memcpy(mapped, rgbaPixels, size);
 		SDL_UnmapGPUTransferBuffer(mDevice, transfer);
 	}
-	if (commands != nullptr)
+	if (copy != nullptr)
 	{
-		SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
 		SDL_GPUTextureTransferInfo source{};
 		source.transfer_buffer = transfer;
 		SDL_GPUTextureRegion destination{};
@@ -472,10 +481,10 @@ SDL_GPUTexture* GpuContext::CreateTexture(const void* rgbaPixels, uint32_t width
 		destination.h = height;
 		destination.d = 1;
 		SDL_UploadToGPUTexture(copy, &source, &destination, false);
-		SDL_EndGPUCopyPass(copy);
 		if (info.num_levels > 1)
 		{
-			SDL_GenerateMipmapsForGPUTexture(commands, texture);
+			EndUploadPass(); // a pass cannot be inside of another one
+			SDL_GenerateMipmapsForGPUTexture(mUploadCommands, texture);
 		}
 	}
 	SDL_ReleaseGPUTransferBuffer(mDevice, transfer);
@@ -485,7 +494,7 @@ SDL_GPUTexture* GpuContext::CreateTexture(const void* rgbaPixels, uint32_t width
 	{
 		SubmitUploads();
 	}
-	if (commands == nullptr)
+	if (copy == nullptr)
 	{
 		LogGpuError("Failed to create a texture");
 		SDL_ReleaseGPUTexture(mDevice, texture);
