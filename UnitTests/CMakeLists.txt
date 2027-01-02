@@ -61,11 +61,13 @@ target_link_libraries(InputTest PRIVATE Omega::Input SDL3::SDL3 GTest::gtest)
 add_executable(EngineTest
 	TestMain.cpp
 	EngineTest/AppTest.cpp
+	EngineTest/AudioSourceComponentTest.cpp
 	EngineTest/GameWorldTest.cpp
 	EngineTest/RigidBodyComponentTest.cpp
 	EngineTest/SceneTest.cpp
 )
 target_link_libraries(EngineTest PRIVATE Omega::Engine SDL3::SDL3 GTest::gtest)
+target_compile_definitions(EngineTest PRIVATE OMEGA_ASSETS_DIR="${PROJECT_SOURCE_DIR}/Assets")
 
 # Converts a real .fbx with ModelImporter and then checks the files it wrote.
 set(CONVERTED_MODEL_DIR "${CMAKE_CURRENT_BINARY_DIR}/ConvertedModel")

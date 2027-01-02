@@ -9,6 +9,6 @@ target_precompile_headers(OmegaAudio PRIVATE Src/Precompiled.h)
 # The code of miniaudio does not expect other headers before its own
 set_source_files_properties(Src/Miniaudio.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 target_link_libraries(OmegaAudio
-	PUBLIC Omega::Core
+	PUBLIC Omega::Core Omega::Math
 	PRIVATE miniaudio::miniaudio stb::stb
 )

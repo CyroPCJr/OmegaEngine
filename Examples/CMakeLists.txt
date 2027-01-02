@@ -14,6 +14,7 @@ endfunction()
 
 add_subdirectory(GpuProof)
 add_subdirectory(HelloAudio)
+add_subdirectory(HelloAudio3D)
 add_subdirectory(TestGame)
 add_subdirectory(VGP242/01_HelloWindow)
 add_subdirectory(VGP242/02_HelloDirectX)

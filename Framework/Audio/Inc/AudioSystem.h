@@ -43,6 +43,8 @@ namespace Omega::Audio
 
 		// Returns an invalid voice when MAX_VOICES are already playing
 		VoiceId Play(SoundId sound, const SoundParams& params = {});
+		// The volume of the sound and of each side follow its position and the listener
+		VoiceId Play3D(SoundId sound, const SpatialParams& spatial, const SoundParams& params = {});
 		void Stop(VoiceId voice, float fadeTime = 0.0f);
 		void StopSounds();
 		bool IsPlaying(VoiceId voice) const; // also true while the sounds are paused
@@ -51,6 +53,10 @@ namespace Omega::Audio
 		void SetVolume(VoiceId voice, float volume);
 		void SetPitch(VoiceId voice, float pitch);
 		void SetPan(VoiceId voice, float pan);
+		void SetPosition(VoiceId voice, const Math::Vector3& position, const Math::Vector3& velocity = {}); // only for Play3D()
+
+		// For the sounds in 3D
+		void SetListener(const Listener& listener);
 
 		// A sound that starts during the pause waits for ResumeSounds()
 		void PauseSounds();
@@ -78,6 +84,8 @@ namespace Omega::Audio
 
 	private:
 		struct Mixer; // hides miniaudio from the users of this header
+
+		VoiceId PlayVoice(SoundId sound, const SoundParams& params, const SpatialParams* spatial);
 
 		std::unique_ptr<Mixer> mMixer;
 	};

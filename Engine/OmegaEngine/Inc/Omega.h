@@ -12,12 +12,14 @@
 
 // Component heardes
 #include "AnimatorComponent.h"
+#include "AudioSourceComponent.h"
 #include "ColliderComponent.h"
 #include "ModelComponent.h"
 #include "RigidBodyComponent.h"
 #include "TransformComponent.h"
 
 // Service headers
+#include "AudioService.h"
 #include "CameraService.h"
 #include "PhysicsService.h"
 #include "RenderService.h"
