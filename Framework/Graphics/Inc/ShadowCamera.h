@@ -5,6 +5,8 @@
 namespace Omega::Graphics
 {
 	class Camera;
+	struct PointLight;
+	struct SpotLight;
 
 	// What a directional light sees, to draw the depth map of the shadows. It covers everything that the camera sees up
 	// to a distance. It moves in steps of one pixel of the map, so the borders of the shadows do not shake when the
@@ -33,5 +35,29 @@ namespace Omega::Graphics
 		float mPixelSize = 0.0f;
 		float mNear = 0.0f;
 		float mFar = 0.0f;
+	};
+
+	// What a spot light sees, or one of the 6 faces of a cube around a point light, to draw a depth map of its shadows.
+	// Standard.fx finds the place of a point in the map with the same math, so that it does not need the matrix.
+	class LocalShadowCamera final
+	{
+	public:
+		static constexpr int FACE_COUNT = 6; // +X, -X, +Y, -Y, +Z and -Z
+		// A wider cone does not fit in one map
+		static constexpr float MAX_SPOT_ANGLE = 80.0f * Math::Constants::DegToRad;
+
+		LocalShadowCamera(const SpotLight& light, uint32_t mapSize);
+		LocalShadowCamera(const PointLight& light, int face, uint32_t mapSize);
+
+		// After this matrix, w goes from 0 at the light to 1 at its range
+		Math::Matrix4 GetViewProjection() const;
+		// Around everything that it sees, in world space
+		Math::AABB GetBox() const;
+
+	private:
+		Math::Matrix4 mView; // only turns
+		Math::Vector3 mPosition;
+		float mRange = 0.0f;
+		float mHalfWidth = 0.0f; // of the view, at one unit from the light
 	};
 }

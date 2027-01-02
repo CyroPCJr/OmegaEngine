@@ -189,14 +189,14 @@ namespace EngineTest
 	class ModelSceneTest : public SceneTest
 	{
 	protected:
-		void InitializeWorld()
+		void InitializeWorld(uint32_t capacity = 10)
 		{
 			if (mWorld.GetService<CameraService>() == nullptr)
 			{
 				mWorld.AddService<CameraService>();
 				mWorld.AddService<RenderService>();
 			}
-			mWorld.Initialize(10);
+			mWorld.Initialize(capacity);
 			mWorld.GetService<CameraService>()->GetActiveCamera().SetPosition({ 0.0f, 0.0f, -17.0f });
 		}
 
@@ -400,6 +400,238 @@ namespace EngineTest
 		EXPECT_GT(result.left + result.right, 500u);
 	}
 
+	// A light at the center shines on a small square, which makes a shadow on a wall. The camera is behind the light.
+	class LocalShadowSceneTest : public ModelSceneTest
+	{
+	protected:
+		static constexpr float SQUARE_DISTANCE = 4.0f;
+		static constexpr float WALL_DISTANCE = 10.0f;
+		static constexpr float CAMERA_DISTANCE = 6.0f;
+
+		// A square with sides of 100 units before the scale
+		void CreateSquare(const Vector3& position, const Vector3& normal, float scale, bool castShadow)
+		{
+			mWorld.Create("Square", [&](GameObject& object)
+			{
+				auto* transform = object.AddComponent<TransformComponent>();
+				transform->position = position;
+				transform->rotation = Quaternion::RotationFromTo(Vector3::YAxis, normal);
+				transform->scale = Vector3(scale);
+				auto* model = object.AddComponent<ModelComponent>();
+				model->fileName = "../../Assets/Models/Ground/Ground.model";
+				model->castShadow = castShadow;
+				model->material.specular = Colors::Black;
+			});
+		}
+
+		RenderService& InitializeScene(const Vector3& direction, const Vector3& squareOffset)
+		{
+			InitializeWorld(30);
+			CreateSquare(direction * SQUARE_DISTANCE + squareOffset, -direction, 0.02f, true);
+			CreateSquare(direction * WALL_DISTANCE, -direction, 1.0f, false);
+			auto& camera = mWorld.GetService<CameraService>()->GetActiveCamera();
+			camera.SetPosition(direction * -CAMERA_DISTANCE);
+			camera.SetDirection(direction + Vector3{ 0.0f, 0.0f, direction.y * 0.1f }); // it cannot look straight down
+			auto& renderService = *mWorld.GetService<RenderService>();
+			renderService.SetDirectionalLight({ Vector3::ZAxis, 0.0f, Colors::Black, Colors::Black, Colors::Black });
+			renderService.GetLocalLights().Clear();
+			return renderService;
+		}
+
+		static PointLight CreatePointLight()
+		{
+			PointLight light;
+			light.range = 60.0f;
+			light.castShadow = true;
+			return light;
+		}
+
+		static SpotLight CreateSpotLight(const Vector3& direction)
+		{
+			SpotLight light;
+			light.range = 60.0f;
+			light.direction = direction;
+			light.innerAngle = 69.0f * Constants::DegToRad;
+			light.outerAngle = 70.0f * Constants::DegToRad;
+			light.castShadow = true;
+			return light;
+		}
+	};
+
+	TEST_F(LocalShadowSceneTest, ShadowIsWhereTheLightDoesNotReach)
+	{
+		const Vector3 directions[] = { Vector3::XAxis, -Vector3::XAxis, Vector3::YAxis, -Vector3::YAxis, Vector3::ZAxis, -Vector3::ZAxis };
+		for (const Vector3& direction : directions)
+		{
+			for (const bool spot : { false, true })
+			{
+				SCOPED_TRACE(testing::Message() << direction.x << ", " << direction.y << ", " << direction.z << (spot ? " spot" : " point"));
+				// Different in each axis, so that a shadow in the wrong place or turned does not fit
+				const Vector3 offset{ direction.x != 0.0f ? 0.0f : 1.5f, direction.y != 0.0f ? 0.0f : 0.5f, direction.z != 0.0f ? 0.0f : -0.8f };
+				Matrix4 toWorld;
+				size_t mapCount = 0;
+				const auto draw = [&](bool castShadow)
+				{
+					DrawScene({
+						[&]
+						{
+							auto& renderService = InitializeScene(direction, offset);
+							renderService.SetShadowSettings({ .bias = 0.5f }); // moves the shadow a little
+							auto& lights = renderService.GetLocalLights();
+							PointLight pointLight = CreatePointLight();
+							pointLight.castShadow = castShadow;
+							SpotLight spotLight = CreateSpotLight(direction * 3.0f); // any length
+							spotLight.castShadow = castShadow;
+							EXPECT_TRUE(spot ? lights.Add(spotLight) : lights.Add(pointLight));
+						},
+						[&]
+						{
+							mWorld.Render();
+							mapCount = mWorld.GetService<RenderService>()->GetLocalShadowMapCount();
+							const auto& camera = mWorld.GetService<CameraService>()->GetActiveCamera();
+							toWorld = Inverse(camera.GetViewMatrix() * camera.GetPerspectiveMatrix());
+						},
+						[&] { mWorld.Terminate(); }
+					});
+				};
+				ASSERT_NO_FATAL_FAILURE(draw(false));
+				if (IsSkipped()) return;
+				EXPECT_EQ(mapCount, 0u);
+				const std::vector<uint32_t> lit = SceneState::sPixels;
+				ASSERT_NO_FATAL_FAILURE(draw(true));
+				EXPECT_EQ(mapCount, 1u); // the other faces have nothing
+
+				const Vector3 eye = direction * -CAMERA_DISTANCE;
+				const auto isInSquare = [&](const Vector3& point)
+				{
+					const Vector3 distance = point - (direction * SQUARE_DISTANCE + offset);
+					return std::max({ std::abs(distance.x), std::abs(distance.y), std::abs(distance.z) }) < 1.0f;
+				};
+				size_t expectedCount = 0;
+				size_t wrongCount = 0;
+				for (uint32_t i = 0; i < WIDTH * HEIGHT; ++i)
+				{
+					const Vector3 ndc
+					{
+						(static_cast<float>(i % WIDTH) + 0.5f) / WIDTH * 2.0f - 1.0f,
+						1.0f - (static_cast<float>(i / WIDTH) + 0.5f) / HEIGHT * 2.0f,
+						0.5f
+					};
+					const Vector3 ray = TransformCoord(ndc, toWorld) - eye;
+					const auto getPoint = [&](float distance) { return eye + ray * ((CAMERA_DISTANCE + distance) / Dot(ray, direction)); };
+					const bool seesSquare = isInSquare(getPoint(SQUARE_DISTANCE));
+					const bool expected = !seesSquare && isInSquare(getPoint(WALL_DISTANCE) * (SQUARE_DISTANCE / WALL_DISTANCE));
+					expectedCount += expected;
+					wrongCount += expected != ((SceneState::sPixels[i] & 0xffu) * 2u < (lit[i] & 0xffu));
+				}
+				EXPECT_GT(expectedCount, 2000u);
+				EXPECT_LT(wrongCount, expectedCount / 10); // the border, which is as wide as the pixels of the map
+			}
+		}
+	}
+
+	TEST_F(LocalShadowSceneTest, MapsGoOnlyToTheLightsThatNeedThem)
+	{
+		const auto countMaps = [&](const std::function<void(RenderService&)>& setup)
+		{
+			size_t count = 0;
+			DrawScene({
+				[&] { setup(InitializeScene(Vector3::ZAxis, Vector3::Zero)); },
+				[&]
+				{
+					mWorld.Render();
+					count = mWorld.GetService<RenderService>()->GetLocalShadowMapCount();
+				},
+				[&] { mWorld.Terminate(); }
+			});
+			return count;
+		};
+		const auto addLights = [&](size_t count)
+		{
+			for (size_t i = 0; i < count; ++i)
+			{
+				mWorld.Create("Spot", [](GameObject& object)
+				{
+					object.AddComponent<TransformComponent>();
+					auto* light = object.AddComponent<SpotLightComponent>();
+					light->range = 20.0f;
+					light->castShadow = true;
+				});
+			}
+		};
+
+		EXPECT_EQ(countMaps([](RenderService& service)
+		{
+			PointLight light = CreatePointLight();
+			light.castShadow = false;
+			service.GetLocalLights().Add(light);
+			light.castShadow = true;
+			light.diffuse = Colors::Black;
+			service.GetLocalLights().Add(light);
+			SpotLight spot = CreateSpotLight(-Vector3::ZAxis); // nothing there
+			service.GetLocalLights().Add(spot);
+			spot = CreateSpotLight(Vector3::ZAxis);
+			spot.outerAngle = Constants::Pi * 0.5f; // does not fit in a map
+			service.GetLocalLights().Add(spot);
+		}), 0u);
+		if (HasFailure() || IsSkipped()) return;
+
+		EXPECT_EQ(countMaps([&](RenderService&) { addLights(LocalLights::MAX_SHADOW_MAPS + 3); }), LocalLights::MAX_SHADOW_MAPS);
+		// The point light is the farthest one. There is a map for one of its sides, but it needs more.
+		const auto addPointLight = [&](RenderService& service)
+		{
+			PointLight light = CreatePointLight();
+			light.position = { 1.0f, 1.0f, 3.0f };
+			light.range = 5.0f;
+			service.GetLocalLights().Add(light);
+		};
+		const size_t sides = countMaps(addPointLight);
+		EXPECT_GT(sides, 1u);
+		const auto addAll = [&](size_t spots) { return [&, spots](RenderService& service) { addPointLight(service); addLights(spots); }; };
+		EXPECT_EQ(countMaps(addAll(LocalLights::MAX_SHADOW_MAPS - sides)), LocalLights::MAX_SHADOW_MAPS);
+		EXPECT_EQ(countMaps(addAll(LocalLights::MAX_SHADOW_MAPS - 1)), LocalLights::MAX_SHADOW_MAPS - 1);
+
+		const auto addOne = [&](RenderService&) { addLights(1); };
+		auto* renderService = mWorld.GetService<RenderService>();
+		EXPECT_EQ(countMaps(addOne), 1u);
+		renderService->SetShadowSettings({ .localMapSize = 0 });
+		EXPECT_EQ(countMaps(addOne), 0u);
+		renderService->SetShadowSettings({ .enabled = false });
+		EXPECT_EQ(countMaps(addOne), 0u);
+	}
+
+	TEST_F(LocalShadowSceneTest, LitModelsHaveNoShadowOfThemselves)
+	{
+		// The light is almost at the ground, which also casts shadows. That is where a wrong bias makes stripes.
+		size_t black[2]{};
+		for (const bool castShadow : { false, true })
+		{
+			ASSERT_NO_FATAL_FAILURE(DrawScene({
+				[&]
+				{
+					InitializeWorld();
+					CreateSquare(Vector3::Zero, Vector3::YAxis, 0.3f, true);
+					auto& camera = mWorld.GetService<CameraService>()->GetActiveCamera();
+					camera.SetPosition({ 0.0f, 20.0f, -12.0f });
+					camera.SetLookAt(Vector3::Zero);
+					auto* renderService = mWorld.GetService<RenderService>();
+					renderService->SetDirectionalLight({ Vector3::ZAxis, 0.0f, Colors::Black, Colors::Black, Colors::Black });
+					PointLight light = CreatePointLight();
+					light.position = { 1.0f, 2.0f, 0.5f };
+					light.diffuse = Color{ 10.0f, 10.0f, 10.0f, 1.0f };
+					light.castShadow = castShadow;
+					renderService->GetLocalLights().Clear();
+					EXPECT_TRUE(renderService->GetLocalLights().Add(light));
+				},
+				[&] { mWorld.Render(); },
+				[&] { mWorld.Terminate(); }
+			}));
+			if (IsSkipped()) return;
+			black[castShadow] = static_cast<size_t>(std::ranges::count_if(SceneState::sPixels, [](uint32_t pixel) { return (pixel & 0xffu) < 0x80u; }));
+		}
+		EXPECT_EQ(black[1], black[0]);
+	}
+
 	TEST_F(ModelSceneTest, LightsFollowTheirObjects)
 	{
 		for (const bool spot : { false, true })
@@ -504,7 +736,7 @@ namespace EngineTest
 				std::ofstream(path) << R"({ "GameObject": { "Components": {
 					"TransformComponent": { "Position": { "x": 1, "y": 2, "z": 3 }, "Rotation": { "XDegree": 90, "YDegree": 0, "ZDegree": 0 } },
 					"PointLightComponent": { "Diffuse": { "x": 1, "y": 0.5, "z": 0, "w": 1 }, "Range": 7, "Enabled": false },
-					"SpotLightComponent": { "Range": 8, "InnerDegree": 10, "OuterDegree": 45 }
+					"SpotLightComponent": { "Range": 8, "InnerDegree": 10, "OuterDegree": 45, "CastShadow": true }
 				} } })";
 				const GameObjectHandle object = mWorld.Create(path, "Lamp");
 				std::filesystem::remove(path);
@@ -515,7 +747,9 @@ namespace EngineTest
 				EXPECT_FLOAT_EQ(point.position.y, 2.0f);
 				EXPECT_FLOAT_EQ(point.range, 7.0f);
 				EXPECT_FLOAT_EQ(point.diffuse.y, 0.5f);
+				EXPECT_FALSE(point.castShadow);
 				const SpotLight spot = object->GetComponent<SpotLightComponent>()->GetLight();
+				EXPECT_TRUE(spot.castShadow);
 				EXPECT_FLOAT_EQ(spot.position.x, 1.0f);
 				EXPECT_NEAR(spot.direction.y, -1.0f, 1e-5f); // the Z axis, turned down
 				EXPECT_NEAR(spot.direction.z, 0.0f, 1e-5f);

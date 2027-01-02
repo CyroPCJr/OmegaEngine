@@ -27,6 +27,9 @@ namespace Omega
 		float innerDegrees = 20.0f;
 		float outerDegrees = 30.0f;
 		bool enabled = true;
+		// Draws the objects in the cone once more. Not for outer angles above 80 degrees.
+		// See RenderService::ShadowSettings.
+		bool castShadow = false;
 
 	private:
 		RenderService* mRenderService = nullptr;

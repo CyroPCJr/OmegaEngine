@@ -49,6 +49,11 @@ namespace
 		}
 		return count;
 	}
+
+	bool IsBlack(const Color& diffuse, const Color& specular)
+	{
+		return std::max({ diffuse.x, diffuse.y, diffuse.z, specular.x, specular.y, specular.z }) <= 0.0f;
+	}
 }
 
 META_DERIVED_BEGIN(RenderService, Service)
@@ -68,6 +73,7 @@ void RenderService::Initialize()
 	mShadowBuffer.Initialize();
 	mDepthVertexShader.Initialize("../../Assets/Shaders/DepthMap.fx", "VSSkinned", BoneVertex::Format);
 	mDepthPixelShader.Initialize("../../Assets/Shaders/DepthMap.fx");
+	mLocalDepthPixelShader.Initialize("../../Assets/Shaders/DepthMap.fx", "PSLocal");
 }
 
 void RenderService::Terminate()
@@ -82,6 +88,9 @@ void RenderService::Terminate()
 
 	mShadowMap.Terminate();
 	mShadowMapSize = 0;
+	mLocalShadowAtlas.Terminate();
+	mLocalShadowMapSize = 0;
+	mLocalDepthPixelShader.Terminate();
 	mDepthPixelShader.Terminate();
 	mDepthVertexShader.Terminate();
 	mShadowBuffer.Terminate();
@@ -99,6 +108,8 @@ void RenderService::Render()
 {
 	mDrawnCount = 0;
 	mShadowDrawnCount = 0;
+	mLocalShadowMaps.clear();
+	mLocalShadowDraws.clear();
 	if (mComponents.empty()) return;
 
 	const auto* cameraService = GetWorld().GetService<CameraService>();
@@ -113,7 +124,9 @@ void RenderService::Render()
 	if (mDrawnCount == 0) return;
 
 	CollectLights(frustum);
-	const SettingsData settings = DrawShadowMap(camera);
+	SettingsData settings = DrawShadowMap(camera);
+	settings.localShadowBias = mShadowSettings.bias;
+	DrawLocalShadowMaps(camera, frustum);
 
 	mVertexShader.Bind();
 	mPixelShader.Bind();
@@ -133,6 +146,10 @@ void RenderService::Render()
 	if (settings.useShadow != 0)
 	{
 		mShadowMap.BindPS(5);
+	}
+	if (!mLocalShadowMaps.empty())
+	{
+		mLocalShadowAtlas.BindPS(6);
 	}
 
 	for (const DrawItem& item : mItems)
@@ -159,6 +176,10 @@ void RenderService::Render()
 	{
 		mShadowMap.UnBindPS(5); // the next Render draws to it
 	}
+	if (!mLocalShadowMaps.empty())
+	{
+		mLocalShadowAtlas.UnBindPS(6);
+	}
 }
 
 void RenderService::CollectItems(const Frustum& frustum)
@@ -177,8 +198,17 @@ void RenderService::CollectItems(const Frustum& frustum)
 		if (item.visible)
 		{
 			++mDrawnCount;
-			component->UpdateBones();
+			UpdateBones(item);
 		}
+	}
+}
+
+void RenderService::UpdateBones(DrawItem& item)
+{
+	if (!item.hasBones)
+	{
+		item.component->UpdateBones();
+		item.hasBones = true;
 	}
 }
 
@@ -221,10 +251,7 @@ void RenderService::CollectLights(const Frustum& frustum)
 
 RenderService::SettingsData RenderService::DrawShadowMap(const Camera& camera)
 {
-	const Color& diffuse = mDirectionalLight.diffuse;
-	const Color& specular = mDirectionalLight.specular;
-	const bool hasLight = std::max({ diffuse.x, diffuse.y, diffuse.z, specular.x, specular.y, specular.z }) > 0.0f
-		&& MagnitudeSqr(mDirectionalLight.direction) > 0.0f;
+	const bool hasLight = !IsBlack(mDirectionalLight.diffuse, mDirectionalLight.specular) && MagnitudeSqr(mDirectionalLight.direction) > 0.0f;
 	if (!mShadowSettings.enabled || !hasLight || mShadowSettings.distance <= 0.0f || mShadowSettings.mapSize == 0) return {};
 
 	ShadowCamera shadowCamera(camera, mDirectionalLight.direction, mShadowSettings.distance, mShadowSettings.mapSize);
@@ -234,10 +261,7 @@ RenderService::SettingsData RenderService::DrawShadowMap(const Camera& camera)
 		if (item.castsShadow)
 		{
 			++mShadowDrawnCount;
-			if (!item.visible)
-			{
-				item.component->UpdateBones();
-			}
+			UpdateBones(item);
 		}
 	}
 	if (mShadowDrawnCount == 0) return {};
@@ -283,6 +307,137 @@ bool RenderService::InitializeShadowMap()
 		return false;
 	}
 	mShadowMapSize = mShadowSettings.mapSize;
+	return true;
+}
+
+void RenderService::DrawLocalShadowMaps(const Camera& camera, const Frustum& frustum)
+{
+	if (!mShadowSettings.enabled || mShadowSettings.localMapSize == 0) return;
+
+	PlanLocalShadowMaps(camera, frustum);
+	if (mLocalShadowMaps.empty()) return;
+
+	mDepthVertexShader.Bind();
+	mLocalDepthPixelShader.Bind();
+	mShadowBuffer.BindVS(0);
+	mLocalShadowAtlas.BeginRender(Colors::Black); // the end of the range
+	size_t map = mLocalShadowMaps.size();
+	for (const LocalShadowDraw& draw : mLocalShadowDraws)
+	{
+		if (draw.map != map)
+		{
+			map = draw.map;
+			const uint32_t size = mLocalShadowMapSize;
+			const uint32_t index = static_cast<uint32_t>(map);
+			mLocalShadowAtlas.SetViewport(index % LocalLights::SHADOW_ATLAS_SIDE * size, index / LocalLights::SHADOW_ATLAS_SIDE * size, size, size);
+		}
+		mShadowBuffer.Update(Transpose(draw.item->world * mLocalShadowMaps[map]));
+		draw.item->component->BindBones();
+		for (const MeshBuffer& meshBuffer : draw.item->component->GetModel()->meshBuffers)
+		{
+			meshBuffer.Draw();
+		}
+	}
+	mLocalShadowAtlas.EndRender();
+}
+
+void RenderService::PlanLocalShadowMaps(const Camera& camera, const Frustum& frustum)
+{
+	const auto getDistance = [&camera](const auto& light) { return Distance(light.position, camera.GetPosition()) - light.range; };
+	mLocalShadowLights.clear();
+	for (PointLight& light : mPointLights)
+	{
+		light.shadowMaps = 0;
+		if (light.castShadow && !IsBlack(light.diffuse, light.specular))
+		{
+			mLocalShadowLights.push_back({ &light, nullptr, getDistance(light) });
+		}
+	}
+	for (SpotLight& light : mSpotLights)
+	{
+		light.shadowMap = 0;
+		if (light.castShadow && !IsBlack(light.diffuse, light.specular) && MagnitudeSqr(light.direction) > 0.0f
+			&& light.outerAngle > 0.0f && light.outerAngle <= LocalShadowCamera::MAX_SPOT_ANGLE)
+		{
+			mLocalShadowLights.push_back({ nullptr, &light, getDistance(light) });
+		}
+	}
+	if (mLocalShadowLights.empty() || !InitializeLocalShadowMaps()) return;
+
+	std::ranges::sort(mLocalShadowLights, {}, &LocalShadowLight::distance);
+	for (const LocalShadowLight& light : mLocalShadowLights)
+	{
+		const size_t mapCount = mLocalShadowMaps.size();
+		const size_t drawCount = mLocalShadowDraws.size();
+		uint32_t maps = 0;
+		if (light.spot != nullptr)
+		{
+			maps = AddLocalShadowMap(LocalShadowCamera(*light.spot, mLocalShadowMapSize), frustum);
+		}
+		else
+		{
+			for (int face = 0; face < LocalShadowCamera::FACE_COUNT; ++face)
+			{
+				maps |= AddLocalShadowMap(LocalShadowCamera(*light.point, face, mLocalShadowMapSize), frustum)
+					<< (static_cast<uint32_t>(face) * LocalLights::SHADOW_MAP_BITS);
+			}
+		}
+
+		// Half of the shadows of a light would look worse than none
+		if (mLocalShadowMaps.size() > LocalLights::MAX_SHADOW_MAPS)
+		{
+			mLocalShadowMaps.resize(mapCount);
+			mLocalShadowDraws.resize(drawCount);
+			continue;
+		}
+		if (light.spot != nullptr)
+		{
+			light.spot->shadowMap = maps;
+		}
+		else
+		{
+			light.point->shadowMaps = maps;
+		}
+	}
+}
+
+uint32_t RenderService::AddLocalShadowMap(const LocalShadowCamera& shadowCamera, const Frustum& frustum)
+{
+	// The shadows stay inside of what the light sees
+	if (!Intersect(frustum, shadowCamera.GetBox())) return 0;
+
+	const Matrix4 viewProjection = shadowCamera.GetViewProjection();
+	const Frustum lightFrustum = Frustum::FromViewProjection(viewProjection);
+	const size_t map = mLocalShadowMaps.size();
+	const size_t drawCount = mLocalShadowDraws.size();
+	for (DrawItem& item : mItems)
+	{
+		if (item.component->castShadow && Intersect(lightFrustum, item.box))
+		{
+			UpdateBones(item);
+			mLocalShadowDraws.push_back({ &item, map });
+		}
+	}
+	if (mLocalShadowDraws.size() == drawCount) return 0;
+
+	mLocalShadowMaps.push_back(viewProjection);
+	return static_cast<uint32_t>(map + 1);
+}
+
+bool RenderService::InitializeLocalShadowMaps()
+{
+	const uint32_t size = std::max(mShadowSettings.localMapSize, 16u);
+	if (mLocalShadowMapSize == size) return true;
+
+	mLocalShadowMapSize = 0;
+	const uint32_t atlasSize = size * LocalLights::SHADOW_ATLAS_SIDE;
+	if (!mLocalShadowAtlas.Initialize(atlasSize, atlasSize, RenderTarget::Format::R_S32))
+	{
+		LOG("[RenderService] -- The shadows of the point and spot lights are off, because the depth maps of %u pixels failed.", size);
+		mShadowSettings.localMapSize = 0; // to not try again in every frame
+		return false;
+	}
+	mLocalShadowMapSize = size;
 	return true;
 }
 

@@ -32,6 +32,7 @@ cbuffer SettingsBuffer : register(b3)
 	float brightness : packoffset(c1.x);
 	bool useShadow : packoffset(c1.y);
 	float depthBias : packoffset(c1.z);
+	float localShadowBias : packoffset(c1.w); // in pixels of the map
 }
 
 cbuffer ShadowBuffer : register(b4)
@@ -41,6 +42,8 @@ cbuffer ShadowBuffer : register(b4)
 
 // The same as in LightTypes.h
 #define MAX_LOCAL_LIGHTS 8
+#define SHADOW_ATLAS_SIDE 4
+#define SHADOW_MAP_BITS 5
 
 struct PointLight
 {
@@ -48,6 +51,9 @@ struct PointLight
 	float range;
 	float4 diffuse;
 	float4 specular;
+	uint castShadow;
+	uint shadowMaps;
+	float2 padding;
 };
 
 struct SpotLight
@@ -57,9 +63,9 @@ struct SpotLight
 	float3 direction;
 	float innerAngle;
 	float outerAngle;
-	float padding0;
-	float padding1;
-	float padding2;
+	uint castShadow;
+	uint shadowMap;
+	float padding;
 	float4 diffuse;
 	float4 specular;
 };
@@ -82,6 +88,7 @@ Texture2D displacementMap : register(t2);
 Texture2D normalMap : register(t3);
 Texture2D aoMap : register(t4);
 Texture2D depthMap : register(t5);
+Texture2D localDepthMaps : register(t6); // an atlas
 
 SamplerState textureSampler : register(s0);
 
@@ -194,9 +201,58 @@ float GetShadow(float4 positionNDC)
 	return shadow / 9.0f;
 }
 
+// How much of a point or spot light something blocks, from 0 to 1. The offset goes from the light to this point, and the
+// half width is the one of the map at one unit from the light. The first map is 1, and zero means no shadows.
+// The math is the same as in LocalShadowCamera.
+float GetLocalShadow(uint map, float3 offset, float3 look, float halfWidth, float range, float3 worldNormal)
+{
+	if (map == 0)
+		return 0.0f;
+
+	uint width, height;
+	localDepthMaps.GetDimensions(width, height);
+	int mapSize = int(width / SHADOW_ATLAS_SIDE);
+	halfWidth *= mapSize / (mapSize - 8.0f); // the border has 4 pixels in each side
+
+	// Moving the point away from its own surface works for every angle, unlike adding to the depth
+	float pixelSize = 2.0f * halfWidth * dot(offset, look) / mapSize;
+	offset += worldNormal * (pixelSize * localShadowBias);
+
+	float3 right = normalize(cross(abs(look.y) < 0.99f ? float3(0.0f, 1.0f, 0.0f) : float3(0.0f, 0.0f, 1.0f), look));
+	float3 up = cross(look, right);
+	float depth = max(dot(offset, look), 0.0001f);
+	float2 shadowUV = float2(dot(offset, right), -dot(offset, up)) / (depth * halfWidth) * 0.5f + 0.5f;
+	float actualDepth = 1.0f - depth / range;
+
+	int2 corner = int2((map - 1) % SHADOW_ATLAS_SIDE, (map - 1) / SHADOW_ATLAS_SIDE) * mapSize;
+	int2 center = int2(floor(shadowUV * mapSize));
+	float shadow = 0.0f;
+	for (int y = -1; y <= 1; ++y)
+	{
+		for (int x = -1; x <= 1; ++x)
+		{
+			int2 pixel = clamp(center + int2(x, y), int2(0, 0), int2(mapSize - 1, mapSize - 1));
+			shadow += localDepthMaps.Load(int3(corner + pixel, 0)).r > actualDepth ? 1.0f : 0.0f;
+		}
+	}
+	return shadow / 9.0f;
+}
+
+// Which face of the cube around a point light has this point, in the order of LocalShadowCamera
+uint GetCubeFace(float3 offset, out float3 look)
+{
+	float3 size = abs(offset);
+	uint axis = size.x >= size.y && size.x >= size.z ? 0 : (size.y >= size.z ? 1 : 2);
+	bool negative = offset[axis] < 0.0f;
+	look = float3(axis == 0 ? 1.0f : 0.0f, axis == 1 ? 1.0f : 0.0f, axis == 2 ? 1.0f : 0.0f) * (negative ? -1.0f : 1.0f);
+	return axis * 2 + (negative ? 1 : 0);
+}
+
 // Adds what a light at some position gives to this point. The strength is less than one outside of the full light.
+// The last four parameters are for GetLocalShadow.
 void AddLocalLight(float3 toLight, float range, float strength, float3 lightDiffuse, float3 lightSpecular,
-	float3 normal, float3 dirToView, inout float3 diffuse, inout float3 specular)
+	float3 normal, float3 dirToView, inout float3 diffuse, inout float3 specular,
+	uint shadowMap, float3 shadowLook, float shadowHalfWidth, float3 worldNormal)
 {
 	float distanceToLight = length(toLight);
 	if (distanceToLight >= range || strength <= 0.0f)
@@ -206,6 +262,8 @@ void AddLocalLight(float3 toLight, float range, float strength, float3 lightDiff
 	float diffuseIntensity = saturate(dot(dirToLight, normal));
 	if (diffuseIntensity <= 0.0f)
 		return;
+
+	strength *= 1.0f - GetLocalShadow(shadowMap, -toLight, shadowLook, shadowHalfWidth, range, worldNormal);
 
 	// Smooth, and exactly zero at the range
 	float distanceRatio = distanceToLight / range;
@@ -264,18 +322,23 @@ float4 PS(VS_OUTPUT input) : SV_Target
 	for (int i = 0; i < min(PointLightCount, MAX_LOCAL_LIGHTS); ++i)
 	{
 		PointLight light = PointLights[i];
-		AddLocalLight(light.position - input.worldPosition, light.range, 1.0f, light.diffuse.rgb, light.specular.rgb,
-			normal, dirToView, localDiffuse, localSpecular);
+		float3 toLight = light.position - input.worldPosition;
+		float3 look;
+		uint face = GetCubeFace(-toLight, look);
+		uint map = (light.shadowMaps >> (face * SHADOW_MAP_BITS)) & ((1u << SHADOW_MAP_BITS) - 1u);
+		AddLocalLight(toLight, light.range, 1.0f, light.diffuse.rgb, light.specular.rgb,
+			normal, dirToView, localDiffuse, localSpecular, map, look, 1.0f, worldNormal);
 	}
 	for (int j = 0; j < min(SpotLightCount, MAX_LOCAL_LIGHTS); ++j)
 	{
 		SpotLight light = SpotLights[j];
 		float3 toLight = light.position - input.worldPosition;
-		float cosAngle = dot(-toLight, light.direction) / max(length(toLight) * length(light.direction), 0.0001f);
+		float3 look = light.direction / max(length(light.direction), 0.0001f);
+		float cosAngle = dot(-toLight, look) / max(length(toLight), 0.0001f);
 		float cosOuter = cos(light.outerAngle);
 		float cone = saturate((cosAngle - cosOuter) / max(cos(light.innerAngle) - cosOuter, 0.0001f));
 		AddLocalLight(toLight, light.range, cone, light.diffuse.rgb, light.specular.rgb,
-			normal, dirToView, localDiffuse, localSpecular);
+			normal, dirToView, localDiffuse, localSpecular, light.shadowMap, look, tan(light.outerAngle), worldNormal);
 	}
 	color.rgb += localDiffuse * MaterialDiffuse.rgb * textureColor.rgb * brightness
 		+ localSpecular * MaterialSpecular.rgb * specularFactor;

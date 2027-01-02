@@ -21,12 +21,18 @@ namespace
 	struct Case
 	{
 		const char* name;
-		bool shadows;
+		bool shadows; // of the directional light
+		bool localLights = false;
+		bool spotShadow = false;
+		bool pointShadow = false;
 	};
 	constexpr Case CASES[] =
 	{
 		{ "without shadows", false },
-		{ "with shadows", true }
+		{ "with shadows", true },
+		{ "with a spot and a point light, without shadows", false, true },
+		{ "with a spot and a point light, and the shadows of the spot light", false, true, true },
+		{ "with a spot and a point light, and the shadows of the point light", false, true, false, true }
 	};
 
 	float GetMedian(std::vector<float>& values)
@@ -84,9 +90,29 @@ void GameState::Terminate()
 void GameState::StartCase()
 {
 	RenderService::ShadowSettings shadows;
-	shadows.enabled = CASES[mCase].shadows;
-	shadows.distance = 80.0f;
+	const Case& current = CASES[mCase];
+	shadows.enabled = current.shadows || current.spotShadow || current.pointShadow;
+	shadows.distance = current.shadows ? 80.0f : 0.0f; // zero turns off only the ones of the directional light
 	mRenderService->SetShadowSettings(shadows);
+
+	auto& lights = mRenderService->GetLocalLights();
+	lights.Clear();
+	if (current.localLights)
+	{
+		SpotLight spot; // from above, on most of the crowd
+		spot.position = { 0.0f, 30.0f, 0.0f };
+		spot.range = 60.0f;
+		spot.diffuse = Colors::Orange;
+		spot.castShadow = current.spotShadow;
+		lights.Add(spot);
+
+		PointLight point; // between the dancers
+		point.position = { 2.5f, 4.0f, 2.5f };
+		point.range = 15.0f;
+		point.diffuse = Colors::DeepSkyBlue;
+		point.castShadow = current.pointShadow;
+		lights.Add(point);
+	}
 	mFrame = 0;
 	mRepetitions = 1;
 	mPrepareTimes.clear();

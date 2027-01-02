@@ -16,6 +16,7 @@ META_DERIVED_BEGIN(PointLightComponent, Component)
 		META_FIELD(specular, "Specular")
 		META_FIELD(range, "Range")
 		META_FIELD(enabled, "Enabled")
+		META_FIELD(castShadow, "CastShadow")
 	META_FIELD_END
 META_CLASS_END
 
@@ -44,5 +45,5 @@ void PointLightComponent::Terminate()
 PointLight PointLightComponent::GetLight() const
 {
 	OMEGAASSERT(mTransform != nullptr, "[PointLightComponent] -- The object is not initialized.");
-	return { mTransform->GetWorldPosition(), range, diffuse, specular };
+	return { mTransform->GetWorldPosition(), range, diffuse, specular, castShadow };
 }

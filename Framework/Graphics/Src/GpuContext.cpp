@@ -203,6 +203,14 @@ void GpuContext::PopTarget()
 	mPreviousTargets.pop_back();
 }
 
+void GpuContext::SetViewport(const SDL_GPUViewport& viewport)
+{
+	if (BeginPass())
+	{
+		SDL_SetGPUViewport(mPass, &viewport);
+	}
+}
+
 SDL_GPUCommandBuffer* GpuContext::GetCommands()
 {
 	EndPass();

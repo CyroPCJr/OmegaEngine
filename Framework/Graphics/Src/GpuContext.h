@@ -71,6 +71,8 @@ namespace Omega::Graphics
 		// The same, until PopTarget goes back to the target of before
 		void PushTarget(const Target& target, const SDL_FColor& clearColor);
 		void PopTarget();
+		// Only for the current render pass, so until something changes the target or calls GetCommands
+		void SetViewport(const SDL_GPUViewport& viewport);
 		void Draw(const Mesh& mesh);
 
 		// Ends the current render pass, so that the caller can record other work. The next draw starts a new one.

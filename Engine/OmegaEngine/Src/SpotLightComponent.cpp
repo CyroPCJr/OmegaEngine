@@ -18,6 +18,7 @@ META_DERIVED_BEGIN(SpotLightComponent, Component)
 		META_FIELD(innerDegrees, "InnerDegree")
 		META_FIELD(outerDegrees, "OuterDegree")
 		META_FIELD(enabled, "Enabled")
+		META_FIELD(castShadow, "CastShadow")
 	META_FIELD_END
 META_CLASS_END
 
@@ -55,5 +56,6 @@ SpotLight SpotLightComponent::GetLight() const
 	light.outerAngle = outerDegrees * Constants::DegToRad;
 	light.diffuse = diffuse;
 	light.specular = specular;
+	light.castShadow = castShadow;
 	return light;
 }
