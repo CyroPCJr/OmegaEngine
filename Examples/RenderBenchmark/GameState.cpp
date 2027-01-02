@@ -22,14 +22,11 @@ namespace
 	{
 		const char* name;
 		bool shadows;
-		bool lods;
 	};
 	constexpr Case CASES[] =
 	{
-		{ "without shadows, without lods", false, false },
-		{ "without shadows, with lods", false, true },
-		{ "with shadows, without lods", true, false },
-		{ "with shadows, with lods", true, true }
+		{ "without shadows", false },
+		{ "with shadows", true }
 	};
 
 	float GetMedian(std::vector<float>& values)
@@ -89,12 +86,7 @@ void GameState::StartCase()
 	RenderService::ShadowSettings shadows;
 	shadows.enabled = CASES[mCase].shadows;
 	shadows.distance = 80.0f;
-	if (!CASES[mCase].lods)
-	{
-		shadows.lodPixelError = 0.0f;
-	}
 	mRenderService->SetShadowSettings(shadows);
-	mRenderService->SetLodPixelError(CASES[mCase].lods ? RenderService::DEFAULT_LOD_PIXEL_ERROR : 0.0f);
 	mFrame = 0;
 	mRepetitions = 1;
 	mPrepareTimes.clear();

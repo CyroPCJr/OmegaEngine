@@ -22,7 +22,6 @@ find_package(SDL3 CONFIG REQUIRED)
 find_package(imgui CONFIG REQUIRED)
 find_package(stb CONFIG REQUIRED)
 find_package(miniaudio CONFIG REQUIRED)
-find_package(meshoptimizer CONFIG REQUIRED)
 
 add_subdirectory(Framework)
 add_subdirectory(Engine)

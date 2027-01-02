@@ -63,7 +63,7 @@ It opens a black window. Close it or press Esc to quit.
 
 `bin/Debug/HelloAudio` has buttons to play sounds and music, and to change the volumes. `bin/Debug/HelloAudio3D` has a car that goes around the camera and a coin in a fixed place. Use headphones to hear where each one is.
 
-`bin/Release/RenderBenchmark` draws 100 animated characters with and without the shadows and the lods, writes the time of each case to the log, and closes. Use the release build, because Debug is much slower.
+`bin/Release/RenderBenchmark` draws 100 animated characters with and without the shadows, writes the time of each case to the log, and closes. Use the release build, because Debug is much slower.
 
 Each example also runs for a few frames as a test, with the variable `OMEGA_EXIT_AFTER_FRAMES`. The examples are in `Examples`. To build only the engine, configure with `-DOMEGA_BUILD_EXAMPLES=OFF`.
 
@@ -133,7 +133,6 @@ Open the folder and install the recommended extensions. Run the task `Conan: ins
   * Implemented `ShadowCamera` to draw the depth map of a directional light around what the camera sees.
   * Material: Support `Textures`, `Colors`,`LightTypes`, `Material` and `Sampler`.
   * Implemented `Camera::GetFrustum` and `Model::IsVisible` to skip the models that the camera does not see.
-  * Implemented `MeshLods`, versions of each mesh of a `Model` with fewer triangles. `RenderService` picks one by the size of the object on the screen, and another for the shadows.
 * Mesh:
   * Implemented `MeshBuilder` withc allowed to rendere differents shapres such as: `Cube`,`Plane`, `Sphere`, `Quads` and `Cylinder`.
   * Implemented `VertexTypes` to cache information from `MeshBuilder`.
@@ -159,7 +158,6 @@ Open the folder and install the recommended extensions. Run the task `Conan: ins
 
 * [Assimp](https://github.com/assimp/assimp) used to import 3D models
 * [Dear ImGui](https://github.com/ocornut/imgui) used for Debug UI
-* [meshoptimizer](https://github.com/zeux/meshoptimizer) used to draw models with fewer triangles when they are far
 * [miniaudio](https://github.com/mackron/miniaudio) used to play sounds
 * [RapidJson](https://github.com/Tencent/rapidjson/) used to serialize and deserilize Json files
 * [SDL](https://github.com/libsdl-org/SDL) used for the window, input and graphics

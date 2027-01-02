@@ -3,7 +3,7 @@
 
 #include <chrono>
 
-// Measures how long a crowd takes to be drawn, with and without the shadows and the lods, and closes. The times go to the log.
+// Measures how long a crowd takes to be drawn, with and without the shadows, and closes. The times go to the log.
 class GameState final : public Omega::AppState
 {
 public:
