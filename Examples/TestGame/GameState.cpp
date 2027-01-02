@@ -65,6 +65,7 @@ void GameState::Initialize()
 		auto* light = object.AddComponent<SpotLightComponent>();
 		light->range = 40.0f;
 		light->diffuse = Colors::Orange;
+		light->castShadow = true;
 	});
 
 	for (int i = 0; i < 5; ++i)
@@ -86,6 +87,7 @@ void GameState::Initialize()
 		auto* light = object.AddComponent<PointLightComponent>();
 		light->range = 12.0f;
 		light->diffuse = Colors::DeepSkyBlue;
+		light->castShadow = true;
 	});
 	lamp->SetParent(mPivot);
 }

@@ -63,7 +63,7 @@ It opens a black window. Close it or press Esc to quit.
 
 `bin/Debug/HelloAudio` has buttons to play sounds and music, and to change the volumes. `bin/Debug/HelloAudio3D` has a car that goes around the camera and a coin in a fixed place. Use headphones to hear where each one is.
 
-`bin/Release/RenderBenchmark` draws 100 animated characters with and without the shadows, writes the time of each case to the log, and closes. Use the release build, because Debug is much slower.
+`bin/Release/RenderBenchmark` draws 100 animated characters with and without the shadows of each type of light, writes the time of each case to the log, and closes. Use the release build, because Debug is much slower.
 
 Each example also runs for a few frames as a test, with the variable `OMEGA_EXIT_AFTER_FRAMES`. The examples are in `Examples`. To build only the engine, configure with `-DOMEGA_BUILD_EXAMPLES=OFF`.
 
@@ -131,6 +131,7 @@ Open the folder and install the recommended extensions. Run the task `Conan: ins
   * Implemented Camera witch allow to move around and oriented into the world view.
   * Implemented directional, point and spot lights in `Standard.fx`. The point and spot ones go in `LocalLights`, in the constant buffer 6 of the pixel shader.
   * Implemented `ShadowCamera` to draw the depth map of a directional light around what the camera sees.
+  * Implemented shadows of the point and spot lights. Set `castShadow` in `PointLightComponent` or `SpotLightComponent`. Each world has up to 16 depth maps, of `ShadowSettings::localMapSize` pixels, for the lights closest to the camera: a spot light uses one, and a point light uses up to 6.
   * Material: Support `Textures`, `Colors`,`LightTypes`, `Material` and `Sampler`.
   * Implemented `Camera::GetFrustum` and `Model::IsVisible` to skip the models that the camera does not see.
 * Mesh:

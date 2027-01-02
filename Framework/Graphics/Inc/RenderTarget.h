@@ -34,6 +34,8 @@ namespace Omega::Graphics
 		// drawn in the middle of another.
 		void BeginRender(const Color& clearColor = { 0.5f, 0.5f, 0.5f, 1.0f });
 		void EndRender();
+		// Between them, the next draws go only to this part of the texture, in pixels
+		void SetViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 
 		void BindPS(uint32_t slot);
 		void UnBindPS(uint32_t slot);

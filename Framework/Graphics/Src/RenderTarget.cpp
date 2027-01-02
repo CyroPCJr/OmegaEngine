@@ -92,6 +92,14 @@ void RenderTarget::EndRender()
 	}
 }
 
+void RenderTarget::SetViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
+{
+	if (GpuContext* context = GetGpuContext(); context != nullptr && mTexture != nullptr)
+	{
+		context->SetViewport({ static_cast<float>(x), static_cast<float>(y), static_cast<float>(width), static_cast<float>(height), 0.0f, 1.0f });
+	}
+}
+
 void RenderTarget::BindPS(uint32_t slot)
 {
 	if (GpuContext* context = GetGpuContext())

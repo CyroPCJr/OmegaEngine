@@ -59,6 +59,12 @@ VS_OUTPUT VSSkinned(VS_SKINNED_INPUT input)
 	return output;
 }
 
+// For the matrix of a LocalShadowCamera, where w is the distance from the light in parts of its range
+float4 PSLocal(VS_OUTPUT input) : SV_Target
+{
+	return float4(1.0f - input.positionNDC.w, 1.0f, 1.0f, 1.0f);
+}
+
 float4 PS(VS_OUTPUT input) : SV_Target
 {
 	float depth = 1.0f - input.positionNDC.z / input.positionNDC.w;

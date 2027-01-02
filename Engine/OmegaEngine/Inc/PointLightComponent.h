@@ -24,6 +24,9 @@ namespace Omega
 		Graphics::Color specular = Graphics::Colors::Black;
 		float range = 10.0f;
 		bool enabled = true;
+		// Draws the objects again for each side of the light with something in it, so up to 6 times.
+		// See RenderService::ShadowSettings.
+		bool castShadow = false;
 
 	private:
 		RenderService* mRenderService = nullptr;
