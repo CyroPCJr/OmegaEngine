@@ -3,6 +3,7 @@
 
 #include <miniaudio.h>
 
+using namespace Omega;
 using namespace Omega::Audio;
 
 namespace
@@ -12,7 +13,25 @@ namespace
 	// Avoids clicks when a volume changes while a sound plays
 	constexpr uint32_t VOLUME_SMOOTH_FRAMES = 480u;
 
-	constexpr ma_uint32 SOUND_FLAGS = MA_SOUND_FLAG_NO_SPATIALIZATION;
+	// A sound out of reach stops after this time, which is enough for its volume to get to zero
+	constexpr uint32_t SILENCE_FRAMES = 4800u;
+	constexpr ma_uint64 NEVER = std::numeric_limits<ma_uint64>::max();
+
+	// Half the speed of sound, in units per second. Closer to it, the Doppler effect has no limit.
+	constexpr float MAX_SPEED = 343.3f * 0.5f;
+
+	// miniaudio looks to -Z and the engine looks to +Z
+	ma_vec3f ToMiniaudio(const Math::Vector3& v)
+	{
+		return { v.x, v.y, -v.z };
+	}
+
+	Math::Vector3 LimitSpeed(const Math::Vector3& velocity, float doppler = 1.0f)
+	{
+		const float speed = Math::Magnitude(velocity);
+		const float limit = MAX_SPEED / std::max(doppler, 1.0f);
+		return speed > limit ? velocity * (limit / speed) : velocity;
+	}
 
 	ma_uint64 ToMilliseconds(float seconds)
 	{
@@ -40,16 +59,16 @@ namespace
 #else
 			config.pFilePath = path.c_str();
 #endif
-			config.flags = flags | SOUND_FLAGS;
+			config.flags = flags | MA_SOUND_FLAG_NO_SPATIALIZATION;
 			config.pInitialAttachment = group;
 			const ma_result result = ma_sound_init_ex(&engine, &config, &mSound);
 			mInitialized = result == MA_SUCCESS;
 			return result;
 		}
 
-		ma_result Copy(ma_engine& engine, Sound& source, ma_sound_group* group)
+		ma_result Copy(ma_engine& engine, Sound& source, ma_uint32 flags, ma_sound_group* group)
 		{
-			const ma_result result = ma_sound_init_copy(&engine, source.Get(), SOUND_FLAGS, group, &mSound);
+			const ma_result result = ma_sound_init_copy(&engine, source.Get(), flags, group, &mSound);
 			mInitialized = result == MA_SUCCESS;
 			return result;
 		}
@@ -80,6 +99,18 @@ namespace
 	{
 		std::optional<Sound> sound;
 		uint32_t generation = 0u;
+
+		// Only for the sounds in 3D
+		bool spatial = false;
+		Math::Vector3 position;
+		float maxDistance = 0.0f;
+		float doppler = 0.0f;
+		// A sound in a loop waits while it is out of reach, to not spend time on silence. The others go on,
+		// because they have to end at the right time.
+		bool canWait = false;
+		bool waiting = false;
+
+		bool IsActive() const { return sound && (waiting || sound->IsActive()); }
 	};
 }
 
@@ -122,11 +153,41 @@ struct AudioSystem::Mixer
 		return result;
 	}
 
-	Sound* Find(VoiceId id)
+	Voice* Find(VoiceId id)
 	{
 		if (!id.IsValid() || id.index >= voices.size()) return nullptr;
 		auto& voice = voices[id.index];
-		return voice.generation == id.generation && voice.sound && voice.sound->IsActive() ? &*voice.sound : nullptr;
+		return voice.generation == id.generation && voice.IsActive() ? &voice : nullptr;
+	}
+
+	void Place(Voice& voice, const Math::Vector3& position, const Math::Vector3& velocity)
+	{
+		voice.position = position;
+		const ma_vec3f place = ToMiniaudio(position);
+		const ma_vec3f speed = ToMiniaudio(LimitSpeed(velocity, voice.doppler));
+		ma_sound* handle = voice.sound->Get();
+		ma_sound_set_position(handle, place.x, place.y, place.z);
+		ma_sound_set_velocity(handle, speed.x, speed.y, speed.z);
+		UpdateWaiting(voice);
+	}
+
+	void UpdateWaiting(Voice& voice)
+	{
+		if (!voice.canWait) return;
+		const bool outOfReach = Math::DistanceSqr(voice.position, listenerPosition) >= voice.maxDistance * voice.maxDistance;
+		if (outOfReach == voice.waiting) return;
+
+		voice.waiting = outOfReach;
+		ma_sound* handle = voice.sound->Get();
+		if (outOfReach)
+		{
+			ma_sound_set_stop_time_in_pcm_frames(handle, ma_engine_get_time_in_pcm_frames(&engine) + SILENCE_FRAMES);
+		}
+		else
+		{
+			ma_sound_set_stop_time_in_pcm_frames(handle, NEVER);
+			ma_sound_start(handle);
+		}
 	}
 
 	void RemoveFadedMusic()
@@ -163,6 +224,8 @@ struct AudioSystem::Mixer
 	std::unordered_map<SoundId, std::unique_ptr<Sound>> sounds;
 	SoundId lastSoundId = INVALID_SOUND; // not used again after UnloadSounds()
 	std::array<Voice, MAX_VOICES> voices;
+	Math::Vector3 listenerPosition;
+	Math::Vector3 listenerUp = Listener{}.up;
 
 	std::unique_ptr<Sound> music;
 	std::vector<std::unique_ptr<Sound>> fadingMusic;
@@ -215,7 +278,7 @@ private:
 	ma_result InitializeGroup(ma_sound_group& group)
 	{
 		ma_sound_group_config config = ma_sound_group_config_init_2(&engine);
-		config.flags = SOUND_FLAGS;
+		config.flags = MA_SOUND_FLAG_NO_SPATIALIZATION;
 		config.volumeSmoothTimeInPCMFrames = VOLUME_SMOOTH_FRAMES;
 		return ma_sound_group_init_ex(&engine, &config, &group);
 	}
@@ -318,14 +381,29 @@ void AudioSystem::UnloadSounds()
 
 VoiceId AudioSystem::Play(SoundId sound, const SoundParams& params)
 {
+	return PlayVoice(sound, params, nullptr);
+}
+
+VoiceId AudioSystem::Play3D(SoundId sound, const SpatialParams& spatial, const SoundParams& params)
+{
+	return PlayVoice(sound, params, &spatial);
+}
+
+VoiceId AudioSystem::PlayVoice(SoundId sound, const SoundParams& params, const SpatialParams* spatial)
+{
 	const auto iter = mMixer->sounds.find(sound);
 	if (iter == mMixer->sounds.end()) return {};
 
-	const auto voice = std::ranges::find_if(mMixer->voices, [](const Voice& v) { return !v.sound || !v.sound->IsActive(); });
+	const auto voice = std::ranges::find_if(mMixer->voices, [](const Voice& v) { return !v.IsActive(); });
 	if (voice == mMixer->voices.end()) return {};
 
+	// Changing the pitch is most of the cost of a sound, even when the pitch is 1
+	ma_uint32 flags = 0u;
+	if (spatial == nullptr) flags |= MA_SOUND_FLAG_NO_SPATIALIZATION;
+	if (params.fixedPitch && params.pitch == 1.0f) flags |= MA_SOUND_FLAG_NO_PITCH;
+
 	voice->sound.emplace();
-	if (const ma_result result = voice->sound->Copy(mMixer->engine, *iter->second, &mMixer->soundGroup); result != MA_SUCCESS)
+	if (const ma_result result = voice->sound->Copy(mMixer->engine, *iter->second, flags, &mMixer->soundGroup); result != MA_SUCCESS)
 	{
 		LOG("AudioSystem -- Failed to play a sound: %s", ma_result_description(result));
 		voice->sound.reset();
@@ -341,13 +419,36 @@ VoiceId AudioSystem::Play(SoundId sound, const SoundParams& params)
 	ma_sound_set_pitch(handle, params.pitch); // ignores the invalid ones
 	ma_sound_set_pan(handle, std::clamp(params.pan, -1.0f, 1.0f));
 	ma_sound_set_looping(handle, params.loop);
+
+	voice->spatial = spatial != nullptr;
+	voice->canWait = voice->spatial && params.loop;
+	voice->waiting = false;
+	if (spatial != nullptr)
+	{
+		OMEGAASSERT(spatial->minDistance >= 0.0f && spatial->maxDistance > spatial->minDistance,
+			"AudioSystem -- Invalid distances: %.3f and %.3f", spatial->minDistance, spatial->maxDistance);
+		voice->maxDistance = spatial->maxDistance;
+		voice->doppler = params.fixedPitch ? 0.0f : std::max(spatial->doppler, 0.0f);
+		ma_sound_set_attenuation_model(handle, ma_attenuation_model_linear);
+		ma_sound_set_min_distance(handle, spatial->minDistance);
+		ma_sound_set_max_distance(handle, spatial->maxDistance);
+		ma_sound_set_doppler_factor(handle, voice->doppler);
+		mMixer->Place(*voice, spatial->position, spatial->velocity);
+	}
+
 	ma_sound_start(handle);
 	return id;
 }
 
 void AudioSystem::Stop(VoiceId voice, float fadeTime)
 {
-	if (Sound* sound = mMixer->Find(voice)) sound->Stop(fadeTime);
+	if (Voice* found = mMixer->Find(voice))
+	{
+		// A waiting sound is already silent, so it does not need to fade
+		found->sound->Stop(found->waiting ? 0.0f : fadeTime);
+		found->canWait = false;
+		found->waiting = false;
+	}
 }
 
 void AudioSystem::StopSounds()
@@ -365,18 +466,45 @@ bool AudioSystem::IsPlaying(VoiceId voice) const
 
 void AudioSystem::SetVolume(VoiceId voice, float volume)
 {
-	if (Sound* sound = mMixer->Find(voice)) ma_sound_set_volume(sound->Get(), std::max(volume, 0.0f));
+	if (Voice* found = mMixer->Find(voice)) ma_sound_set_volume(found->sound->Get(), std::max(volume, 0.0f));
 }
 
 void AudioSystem::SetPitch(VoiceId voice, float pitch)
 {
 	OMEGAASSERT(pitch > 0.0f, "AudioSystem -- Invalid pitch: %.3f", pitch);
-	if (Sound* sound = mMixer->Find(voice)) ma_sound_set_pitch(sound->Get(), pitch);
+	if (Voice* found = mMixer->Find(voice)) ma_sound_set_pitch(found->sound->Get(), pitch);
 }
 
 void AudioSystem::SetPan(VoiceId voice, float pan)
 {
-	if (Sound* sound = mMixer->Find(voice)) ma_sound_set_pan(sound->Get(), std::clamp(pan, -1.0f, 1.0f));
+	if (Voice* found = mMixer->Find(voice)) ma_sound_set_pan(found->sound->Get(), std::clamp(pan, -1.0f, 1.0f));
+}
+
+void AudioSystem::SetPosition(VoiceId voice, const Math::Vector3& position, const Math::Vector3& velocity)
+{
+	if (Voice* found = mMixer->Find(voice); found && found->spatial) mMixer->Place(*found, position, velocity);
+}
+
+void AudioSystem::SetListener(const Listener& listener)
+{
+	const ma_vec3f position = ToMiniaudio(listener.position);
+	const ma_vec3f direction = ToMiniaudio(listener.direction);
+	const ma_vec3f velocity = ToMiniaudio(LimitSpeed(listener.velocity));
+	ma_engine_listener_set_position(&mMixer->engine, 0u, position.x, position.y, position.z);
+	ma_engine_listener_set_direction(&mMixer->engine, 0u, direction.x, direction.y, direction.z);
+	ma_engine_listener_set_velocity(&mMixer->engine, 0u, velocity.x, velocity.y, velocity.z);
+	if (listener.up != mMixer->listenerUp) // miniaudio does not protect this one from the thread that mixes
+	{
+		const ma_vec3f up = ToMiniaudio(listener.up);
+		ma_engine_listener_set_world_up(&mMixer->engine, 0u, up.x, up.y, up.z);
+		mMixer->listenerUp = listener.up;
+	}
+
+	mMixer->listenerPosition = listener.position;
+	for (auto& voice : mMixer->voices)
+	{
+		if (voice.IsActive()) mMixer->UpdateWaiting(voice);
+	}
 }
 
 void AudioSystem::PauseSounds()

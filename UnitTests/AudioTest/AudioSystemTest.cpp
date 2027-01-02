@@ -9,6 +9,7 @@
 #include <vector>
 
 using namespace Omega::Audio;
+using Omega::Math::Vector3;
 
 namespace AudioTest
 {
@@ -155,6 +156,164 @@ namespace AudioTest
 		level = Mix(0.1f);
 		EXPECT_NEAR(level.left, 0.0f, TOLERANCE);
 		EXPECT_NEAR(level.right, LEVEL, TOLERANCE);
+	}
+
+	TEST_F(AudioSystemTest, PlaysOnTheSideOfThePosition)
+	{
+		const SoundId sound = mAudio.LoadSound(WriteFile("a.wav", 5.0f));
+		const VoiceId voice = mAudio.Play3D(sound, { .position = { 1.0f, 0.0f, 0.0f } });
+		Level level = Mix(0.1f);
+		EXPECT_NEAR(level.right, LEVEL, TOLERANCE);
+		EXPECT_LT(level.left, LEVEL * 0.25f);
+
+		mAudio.SetPosition(voice, { -1.0f, 0.0f, 0.0f });
+		level = Mix(0.1f);
+		EXPECT_NEAR(level.left, LEVEL, TOLERANCE);
+		EXPECT_LT(level.right, LEVEL * 0.25f);
+
+		mAudio.SetPosition(voice, { 0.0f, 0.0f, 1.0f });
+		ExpectLevel(Mix(0.1f), LEVEL * 0.5f);
+	}
+
+	TEST_F(AudioSystemTest, TheSidesFollowTheListener)
+	{
+		// The camera of the engine looks to +Z, with +X on its right
+		const SoundId sound = mAudio.LoadSound(WriteFile("a.wav", 5.0f));
+		mAudio.Play3D(sound, { .position = { 10.0f, 0.0f, 11.0f } });
+		mAudio.SetListener({ .position = { 10.0f, 0.0f, 10.0f }, .direction = { 1.0f, 0.0f, 0.0f } });
+		Level level = Mix(0.1f);
+		EXPECT_NEAR(level.left, LEVEL, TOLERANCE);
+		EXPECT_LT(level.right, LEVEL * 0.25f);
+
+		mAudio.SetListener({ .position = { 10.0f, 0.0f, 10.0f }, .direction = { -1.0f, 0.0f, 0.0f } });
+		level = Mix(0.1f);
+		EXPECT_NEAR(level.right, LEVEL, TOLERANCE);
+		EXPECT_LT(level.left, LEVEL * 0.25f);
+
+		mAudio.SetListener({ .position = { 10.0f, 0.0f, 10.0f }, .direction = { -1.0f, 0.0f, 0.0f }, .up = { 0.0f, -1.0f, 0.0f } });
+		level = Mix(0.1f);
+		EXPECT_NEAR(level.left, LEVEL, TOLERANCE);
+	}
+
+	TEST_F(AudioSystemTest, GetsQuieterWithTheDistance)
+	{
+		const SoundId sound = mAudio.LoadSound(WriteFile("a.wav", 5.0f));
+		const VoiceId voice = mAudio.Play3D(sound, { .position = { 1.0f, 0.0f, 0.0f }, .minDistance = 2.0f, .maxDistance = 12.0f });
+		EXPECT_NEAR(Mix(0.1f).right, LEVEL, TOLERANCE);
+		mAudio.SetPosition(voice, { 7.0f, 0.0f, 0.0f });
+		EXPECT_NEAR(Mix(0.1f).right, LEVEL * 0.5f, TOLERANCE);
+		mAudio.SetPosition(voice, { 12.0f, 0.0f, 0.0f });
+		ExpectLevel(Mix(0.1f), 0.0f);
+		mAudio.SetPosition(voice, {}); // in the same place as the listener, without a side
+		ExpectLevel(Mix(0.1f), LEVEL);
+	}
+
+	TEST_F(AudioSystemTest, MovesWithoutAJumpInTheVolume)
+	{
+		const SoundId sound = mAudio.LoadSound(WriteFile("a.wav", 0.5f));
+		const VoiceId voice = mAudio.Play3D(sound, { .position = { 1.0f, 0.0f, 0.0f } }, { .loop = true });
+		Mix(0.1f);
+		for (const float x : { -1.0f, 100.0f, 1.0f }) // the other side, out of reach and back
+		{
+			Level last{ mSamples[mSamples.size() - 2], mSamples.back() };
+			mAudio.SetPosition(voice, { x, 0.0f, 0.0f });
+			Mix(0.3f);
+			for (size_t i = 0; i < mSamples.size(); i += AudioSystem::MIX_CHANNELS)
+			{
+				ASSERT_NEAR(mSamples[i], last.left, 0.01f);
+				ASSERT_NEAR(mSamples[i + 1], last.right, 0.01f);
+				last = { mSamples[i], mSamples[i + 1] };
+			}
+		}
+		EXPECT_NEAR(mSamples.back(), LEVEL, TOLERANCE);
+	}
+
+	TEST_F(AudioSystemTest, ALoopOutOfReachWaitsAndComesBack)
+	{
+		const SoundId sound = mAudio.LoadSound(WriteFile("a.wav", 0.5f));
+		const VoiceId voice = mAudio.Play3D(sound, { .position = { 100.0f, 0.0f, 0.0f } }, { .loop = true });
+		ExpectLevel(Mix(1.0f), 0.0f);
+		EXPECT_TRUE(mAudio.IsPlaying(voice));
+
+		// The sound or the listener can come closer
+		mAudio.SetListener({ .position = { 99.0f, 0.0f, 0.0f } });
+		EXPECT_NEAR(Mix(0.1f).right, LEVEL, TOLERANCE);
+		mAudio.SetListener({});
+		ExpectLevel(Mix(1.0f), 0.0f);
+		mAudio.SetPosition(voice, { 1.0f, 0.0f, 0.0f });
+		EXPECT_NEAR(Mix(1.0f).right, LEVEL, TOLERANCE);
+
+		// A stopped sound does not come back
+		mAudio.SetPosition(voice, { 100.0f, 0.0f, 0.0f });
+		Mix(1.0f);
+		mAudio.Stop(voice, 1.0f);
+		EXPECT_FALSE(mAudio.IsPlaying(voice));
+		mAudio.SetListener({ .position = { 99.0f, 0.0f, 0.0f } });
+		ExpectLevel(Mix(0.1f), 0.0f);
+	}
+
+	TEST_F(AudioSystemTest, AFadeThatGoesOutOfReachStillEnds)
+	{
+		const SoundId sound = mAudio.LoadSound(WriteFile("a.wav", 0.5f));
+		const VoiceId voice = mAudio.Play3D(sound, { .position = { 1.0f, 0.0f, 0.0f } }, { .loop = true });
+		Mix(0.1f);
+		mAudio.Stop(voice, 0.5f);
+		mAudio.SetPosition(voice, { 100.0f, 0.0f, 0.0f });
+		Mix(0.1f);
+		mAudio.SetPosition(voice, { 1.0f, 0.0f, 0.0f });
+		Mix(0.5f);
+		EXPECT_FALSE(mAudio.IsPlaying(voice));
+		ExpectLevel(Mix(0.1f), 0.0f);
+	}
+
+	TEST_F(AudioSystemTest, ASoundOutOfReachWithoutLoopEndsInTime)
+	{
+		const SoundId sound = mAudio.LoadSound(WriteFile("a.wav", 0.5f));
+		const VoiceId voice = mAudio.Play3D(sound, { .position = { 100.0f, 0.0f, 0.0f } });
+		Mix(0.4f);
+		EXPECT_TRUE(mAudio.IsPlaying(voice));
+		Mix(0.2f);
+		EXPECT_FALSE(mAudio.IsPlaying(voice));
+	}
+
+	TEST_F(AudioSystemTest, DopplerChangesThePitch)
+	{
+		// At the limit of speed, a sound that comes closer plays twice as fast
+		const SoundId sound = mAudio.LoadSound(WriteFile("a.wav", 1.0f));
+		const Vector3 position{ 1.0f, 0.0f, 0.0f };
+		const Vector3 closer{ -1000.0f, 0.0f, 0.0f };
+		const VoiceId fast = mAudio.Play3D(sound, { .position = position, .velocity = closer });
+		const VoiceId normal = mAudio.Play3D(sound, { .position = position, .velocity = closer, .doppler = 0.0f });
+		const VoiceId fixed = mAudio.Play3D(sound, { .position = position, .velocity = closer }, { .fixedPitch = true });
+		const VoiceId strong = mAudio.Play3D(sound, { .position = position, .velocity = closer, .doppler = 4.0f });
+		const VoiceId away = mAudio.Play3D(sound, { .position = position, .velocity = -closer });
+		Mix(0.4f);
+		EXPECT_TRUE(mAudio.IsPlaying(strong)); // the same limit
+		Mix(0.2f);
+		EXPECT_FALSE(mAudio.IsPlaying(strong));
+		EXPECT_FALSE(mAudio.IsPlaying(fast));
+		EXPECT_TRUE(mAudio.IsPlaying(normal));
+		EXPECT_TRUE(mAudio.IsPlaying(fixed));
+		Mix(0.5f);
+		EXPECT_FALSE(mAudio.IsPlaying(normal));
+		EXPECT_FALSE(mAudio.IsPlaying(fixed));
+		EXPECT_TRUE(mAudio.IsPlaying(away));
+	}
+
+	TEST_F(AudioSystemTest, FixedPitchSoundsTheSame)
+	{
+		const SoundId sound = mAudio.LoadSound(WriteFile("a.wav", 0.5f));
+		const VoiceId voice = mAudio.Play(sound, { .volume = 0.5f, .fixedPitch = true });
+		ExpectLevel(Mix(0.4f), LEVEL * 0.5f);
+		Mix(0.2f);
+		EXPECT_FALSE(mAudio.IsPlaying(voice));
+	}
+
+	TEST_F(AudioSystemTest, PositionDoesNothingToASoundWithoutOne)
+	{
+		const SoundId sound = mAudio.LoadSound(WriteFile("a.wav", 0.5f));
+		mAudio.SetPosition(mAudio.Play(sound, { .loop = true }), { 100.0f, 0.0f, 0.0f });
+		ExpectLevel(Mix(0.3f), LEVEL);
 	}
 
 	TEST_F(AudioSystemTest, PitchChangesTheDuration)

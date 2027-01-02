@@ -2,6 +2,8 @@ add_library(OmegaEngine STATIC
 	Src/AnimatorComponent.cpp
 	Src/App.cpp
 	Src/AppGraphics.cpp
+	Src/AudioService.cpp
+	Src/AudioSourceComponent.cpp
 	Src/CameraService.cpp
 	Src/Cloth.cpp
 	Src/ColliderComponent.cpp
