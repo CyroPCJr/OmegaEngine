@@ -2,6 +2,11 @@
 #include <Physics/Inc/Particle.h>
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <memory>
+#include <random>
+#include <vector>
+
 using namespace Omega::Math;
 using namespace Omega::Physics;
 
@@ -245,6 +250,65 @@ namespace PhysicsTest
 			ASSERT_TRUE(std::isfinite(Magnitude(body->position)));
 			ASSERT_GT(body->position.y, 0.3f);
 			ASSERT_LT(Magnitude(body->linearVelocity), 10.0f);
+		}
+	}
+
+	// Bodies that fall on boxes of the environment, with each body in a different place of the memory for each seed
+	std::vector<RigidBody> SimulateBodiesOnBoxes(unsigned int seed)
+	{
+		std::mt19937 random(1);
+		const auto getRandom = [&random](float min, float max) { return min + ((max - min) * static_cast<float>(random() % 1024) / 1024.0f); };
+
+		PhysicsWorld world;
+		world.Initilize({});
+		world.AddStaticPlane({ Vector3::YAxis, 0.0f });
+		for (int i = 0; i < 20; ++i)
+		{
+			const float x = getRandom(-8.0f, 8.0f);
+			const float z = getRandom(-8.0f, 8.0f);
+			world.AddStaticOBB({ Quaternion::Identity, { x, 1.0f, z }, Vector3::One });
+		}
+
+		// The bodies take the memory that these leave, which is in another order
+		std::vector<std::unique_ptr<RigidBody>> memory(400);
+		std::ranges::generate(memory, [] { return std::make_unique<RigidBody>(); });
+		std::ranges::shuffle(memory, std::mt19937(seed));
+		memory.resize(memory.size() / 2);
+
+		for (int i = 0; i < 150; ++i)
+		{
+			const float x = getRandom(-8.0f, 8.0f);
+			const float y = getRandom(2.5f, 8.0f);
+			const float z = getRandom(-8.0f, 8.0f);
+			world.AddRigidBody(RigidBody::CreateBox({ Quaternion::Identity, { x, y, z }, Vector3(0.5f) }, 1.0f));
+		}
+		for (int i = 0; i < 120; ++i)
+		{
+			world.Update(PhysicsWorld::Settings{}.timeStep);
+		}
+
+		std::vector<RigidBody> bodies;
+		for (const auto& body : world.GetRigidBodies())
+		{
+			bodies.push_back(*body);
+		}
+		return bodies;
+	}
+
+	TEST(RigidBodySolverTest, ResultDoesNotDependOnTheMemory)
+	{
+		const std::vector<RigidBody> expected = SimulateBodiesOnBoxes(0);
+		for (unsigned int seed = 1; seed < 4; ++seed)
+		{
+			const std::vector<RigidBody> bodies = SimulateBodiesOnBoxes(seed);
+			ASSERT_EQ(bodies.size(), expected.size());
+			for (size_t i = 0; i < bodies.size(); ++i)
+			{
+				// Equal, and not only close
+				ASSERT_EQ(bodies[i].position.x, expected[i].position.x) << "Body " << i << ", seed " << seed;
+				ASSERT_EQ(bodies[i].position.y, expected[i].position.y) << "Body " << i << ", seed " << seed;
+				ASSERT_EQ(bodies[i].position.z, expected[i].position.z) << "Body " << i << ", seed " << seed;
+			}
 		}
 	}
 
