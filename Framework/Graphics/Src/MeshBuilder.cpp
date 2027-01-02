@@ -447,6 +447,8 @@ Mesh MeshBuilder::CreatePlane(float size, uint32_t row, uint32_t column)
 			Math::Vector2 uv = { x * uStep, 1.0f - z * vStep };
 			mesh.vertices.emplace_back(Vertex{ position + offset, normal, tangent, uv });
 
+			if (x + 1 == column || z + 1 == row) continue; // the last vertices only close the cells before them
+
 			mesh.indices.push_back((x + 0) + ((z + 0) * column));
 			mesh.indices.push_back((x + 0) + ((z + 1) * column));
 			mesh.indices.push_back((x + 1) + ((z + 1) * column));
