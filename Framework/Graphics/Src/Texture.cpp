@@ -51,6 +51,23 @@ Texture::Texture(const std::filesystem::path& fileName)
 	}
 }
 
+Texture::Texture(std::span<const uint32_t> pixels, uint32_t width, uint32_t height)
+{
+	OMEGAASSERT(pixels.size() == static_cast<size_t>(width) * height, "Texture -- Wrong number of pixels: %zu", pixels.size());
+	GpuContext* context = GetGpuContext();
+	if (context == nullptr || pixels.empty())
+	{
+		return;
+	}
+
+	mTexture.reset(context->CreateTexture(pixels.data(), width, height, false));
+	if (mTexture != nullptr)
+	{
+		mWidth = width;
+		mHeight = height;
+	}
+}
+
 void Texture::Deleter::operator()(SDL_GPUTexture* texture) const noexcept
 {
 	if (GpuContext* context = GetGpuContext())

@@ -14,6 +14,8 @@ namespace Omega::Graphics
 		// Reads PNG, JPG, BMP, TGA and the other formats of stb_image. When the file cannot be read,
 		// the reason is logged and the texture is black.
 		explicit Texture(const std::filesystem::path& fileName);
+		// From pixels in the order red, green, blue and alpha, with red in the lowest byte
+		Texture(std::span<const uint32_t> pixels, uint32_t width, uint32_t height);
 		~Texture() noexcept = default;
 
 		Texture(const Texture&) = delete;

@@ -29,6 +29,12 @@ bool Model::Initialize(const std::filesystem::path& fileName)
 		{
 			diffuseMaps[i] = std::make_unique<Texture>(fileName.parent_path() / name);
 		}
+		else
+		{
+			// White shows only the color of the material
+			constexpr uint32_t WHITE = 0xffffffffu;
+			diffuseMaps[i] = std::make_unique<Texture>(std::span(&WHITE, 1), 1, 1);
+		}
 	}
 	return true;
 }
