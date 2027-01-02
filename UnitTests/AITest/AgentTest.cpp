@@ -65,6 +65,53 @@ namespace AITest
 		SimpleDraw::TerminateBuffers();
 	}
 
+	TEST_F(AgentTest, ArriveSlowsDownUntilItStops)
+	{
+		Agent agent(mWorld, 1u);
+		agent.position = { 10.0f, 10.0f };
+		agent.destination = { 50.0f, 10.0f };
+		agent.maxSpeed = 20.0f;
+		ArriveBehaviour arrive;
+		arrive.SetSlowRadius(10.0f);
+
+		float maxSpeed = 0.0f;
+		constexpr float deltaTime = 1.0f / 60.0f;
+		for (int i = 0; i < 600; ++i)
+		{
+			agent.velocity = Truncate(agent.velocity + (arrive.Calculate(agent) * deltaTime), agent.maxSpeed);
+			agent.position += agent.velocity * deltaTime;
+			maxSpeed = std::max(maxSpeed, Magnitude(agent.velocity));
+			ASSERT_LT(agent.position.x, 51.0f) << "step " << i;
+		}
+		EXPECT_GT(maxSpeed, 10.0f);
+		EXPECT_NEAR(agent.position.x, 50.0f, 0.1f);
+		EXPECT_NEAR(Magnitude(agent.velocity), 0.0f, 0.1f);
+	}
+
+	TEST_F(AgentTest, ArriveSpeedFollowsTheDistance)
+	{
+		Agent agent(mWorld, 1u);
+		agent.destination = { 5.0f, 0.0f }; // at half of the slow radius
+		agent.maxSpeed = 20.0f;
+		agent.velocity = { 10.0f, 0.0f };
+		ArriveBehaviour arrive;
+		arrive.SetSlowRadius(10.0f);
+		EXPECT_NEAR(Magnitude(arrive.Calculate(agent)), 0.0f, 0.001f);
+	}
+
+	TEST_F(AgentTest, ArriveStaysAtTheDestination)
+	{
+		Agent agent(mWorld, 1u);
+		agent.position = agent.destination = { 50.0f, 10.0f };
+		ArriveBehaviour arrive;
+		EXPECT_EQ(Magnitude(arrive.Calculate(agent)), 0.0f);
+
+		agent.velocity = { 1.0f, 0.0f };
+		const Vector2 force = arrive.Calculate(agent);
+		EXPECT_LT(force.x, 0.0f);
+		EXPECT_TRUE(std::isfinite(force.x));
+	}
+
 	struct Light
 	{
 		int changes = 0;

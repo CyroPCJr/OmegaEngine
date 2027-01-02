@@ -13,20 +13,20 @@ Vector2 ArriveBehaviour::Calculate(Agent& agent)
 
 Vector2 ArriveBehaviour::Arrive(const Agent& agent, const Omega::Math::Vector2& destination) const
 {
-	Vector2 desiredVelocity = destination - agent.position;
-	const float distance = Magnitude(desiredVelocity);
-	desiredVelocity = Normalize(desiredVelocity);
+	// The closer it is, the harder it brakes. Without the limit, the force would be infinite at the destination.
+	constexpr float MAX_STRENGTH = 10.0f;
+
+	const Vector2 offset = destination - agent.position;
+	const float distance = Magnitude(offset);
+	Vector2 desiredVelocity = Normalize(offset) * agent.maxSpeed;
+	float strength = 1.0f; // outside the slowing area, the same as SeekBehaviour
 	if (distance < mSlowRadius)
 	{
 		// Inside the slowing area
-		desiredVelocity *= (distance / mSlowRadius);
+		desiredVelocity *= distance / mSlowRadius;
+		strength = distance * MAX_STRENGTH > mSlowRadius ? mSlowRadius / distance : MAX_STRENGTH;
 	}
-	else
-	{
-		// Outside the slowing area
-		desiredVelocity *= agent.maxSpeed;
-	}
-	return (desiredVelocity - agent.velocity) * (mSlowRadius / distance);
+	return (desiredVelocity - agent.velocity) * strength;
 }
 
 void ArriveBehaviour::ShowDebugDraw(const Agent& agent)
