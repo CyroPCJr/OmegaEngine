@@ -1,5 +1,6 @@
 #pragma once
 #include <Core/Inc/ObjectPool.h>
+#include "Collision.h"
 #include "ParticleManager.h"
 #include "RigidBodySolver.h"
 
@@ -59,10 +60,14 @@ namespace Omega::Physics
 		ParticleManager mParticleManager;
 		Settings mSettings;
 		std::vector<Math::Plane> mPlanes;
-		std::vector<Math::OBB> mOBBs;
+		std::vector<StaticBox> mStaticBoxes;
 		std::vector<std::unique_ptr<RigidBody>> mRigidBodies;
 		RigidBodySolver mRigidBodySolver;
 		float mTimer = 0.0f;
+
+		// The particles of the current step. They and the bounds are members only to reuse the memory.
+		std::vector<Particle*> mParticles;
+		std::vector<Math::Sphere> mBodyBounds;
 
 		// Where each particle was before the step, because a collision changes lastPosition to set the velocity
 		std::vector<Math::Vector3> mPreviousPositions;

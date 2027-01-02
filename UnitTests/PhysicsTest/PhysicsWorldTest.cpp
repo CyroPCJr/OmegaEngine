@@ -118,6 +118,19 @@ namespace PhysicsTest
 		EXPECT_TRUE(particleManager.GetAllParticles().empty());
 	}
 
+	TEST_F(PhysicsWorldTest, BothListsHaveTheSameParticles)
+	{
+		auto& particleManager = mWorld.GetParticleManager();
+		particleManager.ShotStickParticles();
+		particleManager.AddParticle(Math::Vector3::Zero);
+
+		std::vector<Particle*> list{ nullptr }; // what it had before goes away
+		particleManager.GetAllParticles(list);
+		const auto shared = particleManager.GetAllParticles();
+		ASSERT_EQ(list.size(), 3u);
+		EXPECT_TRUE(std::ranges::equal(list, shared, {}, {}, [](const auto& particle) { return particle.get(); }));
+	}
+
 	TEST_F(PhysicsWorldTest, TestDebugDraw)
 	{
 		mWorld.GetParticleManager().ShotStickParticles();

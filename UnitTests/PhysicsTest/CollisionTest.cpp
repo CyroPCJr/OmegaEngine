@@ -2,6 +2,8 @@
 #include <Physics/Inc/Particle.h>
 #include <gtest/gtest.h>
 
+#include <random>
+
 using namespace Omega::Math;
 using namespace Omega::Physics;
 
@@ -169,5 +171,40 @@ namespace PhysicsTest
 		ASSERT_EQ(contact.count, 4u);
 		EXPECT_NEAR(contact.points[0].depth, 0.1f, kTolerance);
 		EXPECT_EQ(Collide(OBB{ Quaternion::Identity, { 0.0f, 2.1f, 0.0f }, Vector3::One }, plane).count, 0u);
+	}
+
+	TEST(CollisionTest, StaticBoxOnlySkipsSpheresWithoutContact)
+	{
+		std::mt19937 generator(7);
+		std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
+		const auto randomVector = [&](float size) { return Vector3(unit(generator), unit(generator), unit(generator)) * size; };
+
+		int contacts = 0;
+		int skipped = 0;
+		for (int i = 0; i < 20000; ++i)
+		{
+			const Vector3 center = randomVector(i % 2 == 0 ? 10.0f : 1000.0f);
+			const Vector3 axis = randomVector(1.0f) + Vector3(0.0f, 2.0f, 0.0f);
+			const Vector3 extend = Vector3(1.1f) + randomVector(1.0f);
+			const StaticBox box(OBB{ Quaternion::RotationAxis(axis, unit(generator) * Constants::Pi), center, extend });
+			const Sphere sphere{ center + randomVector(4.0f), 0.6f + (0.5f * unit(generator)) };
+			const Vector3 previousCenter = sphere.center + randomVector(4.0f);
+
+			const bool mayTouch = box.MayTouch(sphere, previousCenter);
+			const bool hasContact = Collide(sphere, previousCenter, box.obb).has_value();
+			ASSERT_TRUE(mayTouch || !hasContact) << "case " << i;
+			contacts += hasContact ? 1 : 0;
+			skipped += mayTouch ? 0 : 1;
+		}
+		// The cases have to cover both sides
+		EXPECT_GT(contacts, 1000);
+		EXPECT_GT(skipped, 1000);
+	}
+
+	TEST(CollisionTest, StaticBoxDoesNotSkipASphereThatCrossedIt)
+	{
+		const StaticBox box(OBB{ Quaternion::Identity, Vector3::Zero, { 5.0f, 0.1f, 5.0f } });
+		EXPECT_TRUE(box.MayTouch({ { 0.0f, -3.0f, 0.0f }, 0.1f }, { 0.0f, 3.0f, 0.0f }));
+		EXPECT_FALSE(box.MayTouch({ { 0.0f, 3.0f, 0.0f }, 0.1f }, { 0.0f, 4.0f, 0.0f }));
 	}
 }

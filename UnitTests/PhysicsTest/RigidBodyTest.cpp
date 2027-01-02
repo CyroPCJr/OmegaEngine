@@ -259,4 +259,24 @@ namespace PhysicsTest
 		mWorld.Clear(true);
 		EXPECT_TRUE(mWorld.GetRigidBodies().empty());
 	}
+
+	TEST_F(RigidBodyTest, ParticlesSeeTheBodyWhereAnotherParticlePushedIt)
+	{
+		PhysicsWorld::Settings settings;
+		settings.gravity = Vector3::Zero;
+		mWorld.Initilize(settings);
+		RigidBody& body = mWorld.AddRigidBody(RigidBody::CreateSphere({ Vector3::Zero, 1.0f }, 1.0f));
+
+		// The first particle moves the body to x = 0.5, and only there it touches the second one
+		auto& particleManager = mWorld.GetParticleManager();
+		Particle& wall = particleManager.AddParticle({ -1.0f, 0.0f, 0.0f });
+		wall.radius = 0.5f;
+		wall.invMass = 0.0f;
+		Particle& particle = particleManager.AddParticle({ 1.7f, 0.0f, 0.0f });
+		particle.radius = 0.5f;
+		mWorld.Update(settings.timeStep * 1.5f);
+
+		EXPECT_NEAR(body.position.x, 0.5f, 0.001f);
+		EXPECT_NEAR(particle.position.x, 2.0f, 0.001f);
+	}
 }

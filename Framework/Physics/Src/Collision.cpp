@@ -202,6 +202,15 @@ namespace
 	}
 }
 
+StaticBox::StaticBox(const OBB& box) noexcept
+	: obb(box)
+{
+	bounds = TransformBox({ Vector3::Zero, box.extend }, Matrix4::RotationQuaternion(box.rot));
+	bounds.center = box.center;
+	// A little larger, because Collide rounds its numbers in another way
+	bounds.extend += (bounds.extend * 0.001f) + Vector3(0.001f + (Magnitude(box.center) * 0.00001f));
+}
+
 BoxContact Omega::Physics::Collide(const OBB& obbA, const OBB& obbB) noexcept
 {
 	// Two boxes are apart when there is a direction in which they do not overlap. It is enough to try

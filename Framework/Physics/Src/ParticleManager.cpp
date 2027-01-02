@@ -25,6 +25,20 @@ std::vector<std::shared_ptr<Particle>> ParticleManager::GetAllParticles() const
 	return particles;
 }
 
+void ParticleManager::GetAllParticles(std::vector<Particle*>& particles) const
+{
+	particles.clear();
+	const auto& pool = mParticlesPool.GetAllObjects();
+	for (size_t i = 0; i < mParticlesPool.ObjectInUse(); ++i)
+	{
+		particles.push_back(pool[i].get());
+	}
+	for (const auto& particle : mParticles)
+	{
+		particles.push_back(particle.get());
+	}
+}
+
 Particle& ParticleManager::AddParticle(const Omega::Math::Vector3& position)
 {
 	auto& particle = *mParticles.emplace_back(std::make_shared<Particle>());

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Collision.h"
 #include "RigidBody.h"
 
 namespace Omega::Physics
@@ -10,15 +11,24 @@ namespace Omega::Physics
 	public:
 		using Bodies = std::vector<std::unique_ptr<RigidBody>>;
 
-		void Step(const Bodies& bodies, const std::vector<Math::Plane>& planes, const std::vector<Math::OBB>& obbs, const Math::Vector3& gravity, float timeStep);
+		void Step(const Bodies& bodies, const std::vector<Math::Plane>& planes, const std::vector<StaticBox>& boxes, const Math::Vector3& gravity, float timeStep);
 
 	private:
-		// A body, and the velocity that only takes it out of the others. It is not kept, so it does not add energy.
+		// A body, with what the step needs from it all together in memory
 		struct Entry
 		{
-			RigidBody* body = nullptr;
+			explicit Entry(RigidBody& body) noexcept;
+
+			// The velocities return to the body at the end of the step
+			Math::Vector3 linearVelocity;
+			Math::Vector3 angularVelocity;
+			// The velocity that only takes the body out of the others. It is not kept, so it does not add energy.
 			Math::Vector3 linearPush = Math::Vector3::Zero;
 			Math::Vector3 angularPush = Math::Vector3::Zero;
+			float invMass = 0.0f;
+			RigidBody* body = nullptr;
+			Math::Sphere bounds;
+			RigidBody::InvInertia invInertia;
 		};
 
 		// The contact of one point, in one direction
@@ -62,13 +72,15 @@ namespace Omega::Physics
 			size_t entry = 0;
 		};
 
-		void FindContacts(const std::vector<Math::Plane>& planes, const std::vector<Math::OBB>& obbs, float timeStep);
+		// The second body of a contact, or null for the environment, which has no velocity and never gets one
+		Entry* GetMovingB(const ContactPoint& contact) noexcept { return contact.b != 0 ? &mEntries[contact.b] : nullptr; }
+		void FindContacts(const std::vector<Math::Plane>& planes, const std::vector<StaticBox>& boxes, float timeStep);
 		void AddContact(size_t a, size_t b, const Math::Vector3& point, const Math::Vector3& normal, float depth, float timeStep);
 		void ReuseImpulses();
 		void KeepImpulses();
 		void SolveContacts();
 		Row CreateRow(const ContactPoint& contact, const Math::Vector3& direction) const;
-		void ApplyRow(const ContactPoint& contact, Row& row, float impulse);
+		static void ApplyRow(Entry& a, Entry* b, Row& row, float impulse) noexcept;
 
 		RigidBody mEnvironment; // has infinite mass and stands for the planes and boxes of the world
 		// They are members only to reuse the memory

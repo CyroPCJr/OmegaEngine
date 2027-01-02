@@ -11,6 +11,12 @@ using namespace Omega::Core;
 
 namespace
 {
+	// The first test of Collide. Most pairs stop here, so it is worth doing it without a call.
+	bool AreClose(const Sphere& a, const Sphere& b) noexcept
+	{
+		return MagnitudeSqr(a.center - b.center) < Sqr(a.radius + b.radius);
+	}
+
 	void ResolveContact(Particle& particle, const Contact& contact, float drag) noexcept
 	{
 		Vector3 velocity = particle.position - particle.lastPosition;
@@ -106,11 +112,12 @@ void PhysicsWorld::Update(float deltaTime)
 	{
 		mTimer -= mSettings.timeStep;
 
+		mParticleManager.GetAllParticles(mParticles);
 		Integrate();
 		SatisfyConstraints();
 		if (!mRigidBodies.empty())
 		{
-			mRigidBodySolver.Step(mRigidBodies, mPlanes, mOBBs, mSettings.gravity, mSettings.timeStep);
+			mRigidBodySolver.Step(mRigidBodies, mPlanes, mStaticBoxes, mSettings.gravity, mSettings.timeStep);
 			CollideWithRigidBodies();
 		}
 		CollideWithEnvironment();
@@ -129,9 +136,9 @@ void PhysicsWorld::DebugDraw() const
 		c->DebugDraw();
 	}
 
-	for (const auto& obb : mOBBs)
+	for (const auto& box : mStaticBoxes)
 	{
-		SimpleDraw::AddOBB(obb, Colors::Red);
+		SimpleDraw::AddOBB(box.obb, Colors::Red);
 	}
 
 	for (const auto& body : mRigidBodies)
@@ -174,12 +181,15 @@ void PhysicsWorld::AddStaticPlane(std::initializer_list<Math::Plane> planes)
 
 void PhysicsWorld::AddStaticOBB(const Math::OBB& obb)
 {
-	mOBBs.emplace_back(obb);
+	mStaticBoxes.emplace_back(obb);
 }
 
 void PhysicsWorld::AddStaticOBB(std::initializer_list<Math::OBB> obbs)
 {
-	mOBBs.insert(mOBBs.end(), obbs);
+	for (const Math::OBB& obb : obbs)
+	{
+		AddStaticOBB(obb);
+	}
 }
 
 #pragma endregion
@@ -192,7 +202,7 @@ void PhysicsWorld::Clear(bool onlyDynamic) noexcept(false)
 	if (!onlyDynamic)
 	{
 		mPlanes.clear();
-		mOBBs.clear();
+		mStaticBoxes.clear();
 	}
 }
 
@@ -200,7 +210,7 @@ void PhysicsWorld::Integrate()
 {
 	const float timeStepSqr = Math::Sqr(mSettings.timeStep);
 	mPreviousPositions.clear();
-	for (auto& p : mParticleManager.GetAllParticles())
+	for (Particle* p : mParticles)
 	{
 		// Accumulate Forces
 		p->acceleration = mSettings.gravity;
@@ -229,22 +239,24 @@ void PhysicsWorld::SatisfyConstraints()
 void PhysicsWorld::CollideParticles()
 {
 	mParticleIntervals.clear();
-	for (const auto& p : mParticleManager.GetAllParticles())
+	for (Particle* p : mParticles)
 	{
-		mParticleIntervals.push_back({ p->position.x - p->radius, p->position.x + p->radius, p.get() });
+		mParticleIntervals.push_back({ p->position.x - p->radius, p->position.x + p->radius, p });
 	}
 	std::ranges::sort(mParticleIntervals, {}, &ParticleInterval::min);
 
 	// In this order, the particles that can touch another one come right after it
 	for (auto a = mParticleIntervals.begin(); a != mParticleIntervals.end(); ++a)
 	{
+		Sphere sphereA{ a->particle->position, a->particle->radius };
 		for (auto b = std::next(a); b != mParticleIntervals.end() && b->min < a->max; ++b)
 		{
-			const Sphere sphereA{ a->particle->position, a->particle->radius };
 			const Sphere sphereB{ b->particle->position, b->particle->radius };
+			if (!AreClose(sphereA, sphereB)) continue;
 			if (const auto contact = Collide(sphereA, sphereB))
 			{
 				ResolveContact(*a->particle, *b->particle, *contact);
+				sphereA.center = a->particle->position;
 			}
 		}
 	}
@@ -252,14 +264,22 @@ void PhysicsWorld::CollideParticles()
 
 void PhysicsWorld::CollideWithRigidBodies()
 {
-	const auto particles = mParticleManager.GetAllParticles();
-	for (size_t i = 0; i < particles.size(); ++i)
+	mBodyBounds.clear();
+	for (const auto& body : mRigidBodies)
 	{
-		Particle& particle = *particles[i];
-		for (const auto& body : mRigidBodies)
+		mBodyBounds.push_back(body->GetBoundingSphere());
+	}
+
+	for (size_t i = 0; i < mParticles.size(); ++i)
+	{
+		Particle& particle = *mParticles[i];
+		for (size_t j = 0; j < mRigidBodies.size(); ++j)
 		{
 			const Sphere sphere{ particle.position, particle.radius };
-			auto contact = Collide(sphere, body->GetBoundingSphere());
+			if (!AreClose(sphere, mBodyBounds[j])) continue;
+
+			const auto& body = mRigidBodies[j];
+			auto contact = Collide(sphere, mBodyBounds[j]);
 			if (contact && body->shape == RigidBody::Shape::Box)
 			{
 				contact = Collide(sphere, mPreviousPositions[i], body->GetOBB());
@@ -267,6 +287,7 @@ void PhysicsWorld::CollideWithRigidBodies()
 			if (contact)
 			{
 				ResolveContact(particle, *body, *contact, mSettings.drag, mSettings.timeStep);
+				mBodyBounds[j].center = body->position; // a particle with infinite mass moves the body
 			}
 		}
 	}
@@ -274,10 +295,9 @@ void PhysicsWorld::CollideWithRigidBodies()
 
 void PhysicsWorld::CollideWithEnvironment()
 {
-	const auto particles = mParticleManager.GetAllParticles();
-	for (size_t i = 0; i < particles.size(); ++i)
+	for (size_t i = 0; i < mParticles.size(); ++i)
 	{
-		const auto& p = particles[i];
+		Particle* p = mParticles[i];
 		for (const auto& plane : mPlanes)
 		{
 			if (const auto contact = Collide(Sphere{ p->position, p->radius }, plane))
@@ -285,9 +305,11 @@ void PhysicsWorld::CollideWithEnvironment()
 				ResolveContact(*p, *contact, mSettings.drag);
 			}
 		}
-		for (const auto& obb : mOBBs)
+		for (const auto& box : mStaticBoxes)
 		{
-			if (const auto contact = Collide(Sphere{ p->position, p->radius }, mPreviousPositions[i], obb))
+			const Sphere sphere{ p->position, p->radius };
+			if (!box.MayTouch(sphere, mPreviousPositions[i])) continue;
+			if (const auto contact = Collide(sphere, mPreviousPositions[i], box.obb))
 			{
 				ResolveContact(*p, *contact, mSettings.drag);
 			}
