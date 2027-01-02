@@ -19,7 +19,7 @@ The purpose to build this project to understand better how engines works under t
 
 ## How to use it
 
-The engine builds with CMake, Ninja and Conan on macOS, Linux and Windows. The build covers `Core`, `Math`, `Input`, `Audio`, `Physics`, `AI`, `Graphics`, `OmegaEngine`, the `ModelImporter` tool, the examples of `VGP242`, `VGP330`, `VGP332` and `VGP334`, `GpuProof`, `HelloAudio`, `HelloAudio3D`, `RenderBenchmark`, `TestGame` and the unit tests. All of it draws with SDL GPU.
+The engine builds with CMake, Ninja and Conan on macOS, Linux and Windows. The build covers `Core`, `Math`, `Input`, `Audio`, `Physics`, `AI`, `Graphics`, `OmegaEngine`, the `ModelImporter` tool, the examples of `VGP242`, `VGP330`, `VGP332` and `VGP334`, `GpuProof`, `HelloAudio`, `HelloAudio3D`, `NightDance`, `RenderBenchmark`, `TestGame` and the unit tests. All of it draws with SDL GPU.
 
 The last version for Visual Studio and Direct3D 11 is on commit `4709ea1`.
 
@@ -62,6 +62,14 @@ It opens a black window. Close it or press Esc to quit.
 `bin/Debug/GpuProof` draws a triangle, a textured cube, an animated model, a sprite and a text with [SDL GPU](https://wiki.libsdl.org/SDL3/CategoryGPU), the graphics API of the engine. It uses Metal on macOS, Vulkan on Linux, and Direct3D 12 or Vulkan on Windows. The FPS counter in the top left corner is `DebugUI::ShowFps`, which any program that uses `DebugUI` can call.
 
 `bin/Debug/HelloAudio` has buttons to play sounds and music, and to change the volumes. `bin/Debug/HelloAudio3D` has a car that goes around the camera and a coin in a fixed place. Use headphones to hear where each one is.
+
+`bin/Release/NightDance` is a small game that uses most of the engine at once. Roll a mirror ball through a dark warehouse, wake up the four dancers and hide from the guards, which see what their lights reach and hear when a dancer wakes up. The crates block their view.
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Move | WASD or arrows | Left stick |
+| Jump | Space | A |
+| Play again | Enter | Start |
 
 `bin/Release/RenderBenchmark` draws 100 animated characters with and without the shadows of each type of light, writes the time of each case to the log, and closes. Use the release build, because Debug is much slower.
 

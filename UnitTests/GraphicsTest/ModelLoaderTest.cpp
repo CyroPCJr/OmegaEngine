@@ -96,7 +96,6 @@ namespace GraphicsTest
 		int count = 0;
 		for (const auto& entry : std::filesystem::recursive_directory_iterator(models))
 		{
-			// The tank has no skeleton. It is loaded from the .obj file.
 			if (entry.path().extension() == ".skeleton")
 			{
 				ModelData model;
@@ -106,7 +105,7 @@ namespace GraphicsTest
 				++count;
 			}
 		}
-		EXPECT_EQ(count, 7);
+		EXPECT_EQ(count, 12);
 	}
 
 	TEST_F(ModelLoaderTest, RejectsCutModel)
