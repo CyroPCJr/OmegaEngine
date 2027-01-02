@@ -30,20 +30,43 @@ namespace
 	}
 }
 
-void RigidBodySolver::Step(const Bodies& bodies, const std::vector<Plane>& planes, const std::vector<OBB>& obbs, const Vector3& gravity, float timeStep)
+RigidBodySolver::Entry::Entry(RigidBody& body) noexcept
+	: linearVelocity(body.linearVelocity)
+	, angularVelocity(body.angularVelocity)
+	, invMass(body.invMass)
+	, body(&body)
+	, bounds(body.GetBoundingSphere())
+	, invInertia(body.GetInvInertia())
+{}
+
+// It is before the functions that use it because it has to be inline in their loops
+inline void RigidBodySolver::ApplyRow(Entry& a, Entry* b, Row& row, float impulse) noexcept
+{
+	const float change = impulse - row.impulse;
+	row.impulse = impulse;
+	a.linearVelocity += row.direction * (change * a.invMass);
+	a.angularVelocity += row.angularA * change;
+	if (b != nullptr)
+	{
+		b->linearVelocity -= row.direction * (change * b->invMass);
+		b->angularVelocity -= row.angularB * change;
+	}
+}
+
+void RigidBodySolver::Step(const Bodies& bodies, const std::vector<Plane>& planes, const std::vector<StaticBox>& boxes, const Vector3& gravity, float timeStep)
 {
 	mEntries.clear();
-	mEntries.push_back({ &mEnvironment });
+	mEntries.emplace_back(mEnvironment);
 	for (const auto& body : bodies)
 	{
-		mEntries.push_back({ body.get() });
 		if (body->invMass > 0.0f)
 		{
 			body->linearVelocity += gravity * timeStep;
 		}
+		mEntries.emplace_back(*body);
 	}
 
-	FindContacts(planes, obbs, timeStep);
+	FindContacts(planes, boxes, timeStep);
 	ReuseImpulses();
 	SolveContacts();
 	KeepImpulses();
@@ -51,13 +74,15 @@ void RigidBodySolver::Step(const Bodies& bodies, const std::vector<Plane>& plane
 	for (const Entry& entry : mEntries)
 	{
 		RigidBody& body = *entry.body;
+		body.linearVelocity = entry.linearVelocity;
+		body.angularVelocity = entry.angularVelocity;
 		body.position += (body.linearVelocity + entry.linearPush) * timeStep;
 		const Quaternion turn{ (body.angularVelocity + entry.angularPush) * (0.5f * timeStep), 0.0f };
 		body.rotation = Normalize(body.rotation + (turn * body.rotation));
 	}
 }
 
-void RigidBodySolver::FindContacts(const std::vector<Plane>& planes, const std::vector<OBB>& obbs, float timeStep)
+void RigidBodySolver::FindContacts(const std::vector<Plane>& planes, const std::vector<StaticBox>& boxes, float timeStep)
 {
 	mContacts.clear();
 	mIntervals.clear();
@@ -80,7 +105,7 @@ void RigidBodySolver::FindContacts(const std::vector<Plane>& planes, const std::
 	for (size_t i = 1; i < mEntries.size(); ++i)
 	{
 		const RigidBody& body = *mEntries[i].body;
-		const Sphere bounds = body.GetBoundingSphere();
+		const Sphere& bounds = mEntries[i].bounds;
 		mIntervals.push_back({ bounds.center.x - bounds.radius, bounds.center.x + bounds.radius, i });
 		if (body.invMass <= 0.0f) continue; // the environment cannot stop it
 
@@ -95,15 +120,16 @@ void RigidBodySolver::FindContacts(const std::vector<Plane>& planes, const std::
 				addPoints(i, 0, Collide(body.GetOBB(), plane));
 			}
 		}
-		for (const OBB& obb : obbs)
+		for (const StaticBox& box : boxes)
 		{
+			if (!box.MayTouch(bounds, bounds.center)) continue;
 			if (body.shape == RigidBody::Shape::Sphere)
 			{
-				addSphere(i, 0, Collide(bounds, bounds.center, obb));
+				addSphere(i, 0, Collide(bounds, bounds.center, box.obb));
 			}
-			else if (Collide(bounds, bounds.center, obb))
+			else if (Collide(bounds, bounds.center, box.obb))
 			{
-				addPoints(i, 0, Collide(body.GetOBB(), obb));
+				addPoints(i, 0, Collide(body.GetOBB(), box.obb));
 			}
 		}
 	}
@@ -114,6 +140,10 @@ void RigidBodySolver::FindContacts(const std::vector<Plane>& planes, const std::
 	{
 		for (auto second = std::next(first); second != mIntervals.end() && second->min < first->max; ++second)
 		{
+			const Sphere& firstBounds = mEntries[first->entry].bounds;
+			const Sphere& secondBounds = mEntries[second->entry].bounds;
+			if (MagnitudeSqr(firstBounds.center - secondBounds.center) >= Sqr(firstBounds.radius + secondBounds.radius)) continue;
+
 			// The same order in every step, so that ReuseImpulses finds the pair again
 			size_t a = Min(first->entry, second->entry);
 			size_t b = Max(first->entry, second->entry);
@@ -123,9 +153,8 @@ void RigidBodySolver::FindContacts(const std::vector<Plane>& planes, const std::
 			}
 			const RigidBody& bodyA = *mEntries[a].body;
 			const RigidBody& bodyB = *mEntries[b].body;
-			const Sphere boundsA = bodyA.GetBoundingSphere();
-			const auto boundsContact = Collide(boundsA, bodyB.GetBoundingSphere());
-			if (!boundsContact || bodyA.invMass + bodyB.invMass <= 0.0f) continue;
+			const Sphere& boundsA = mEntries[a].bounds;
+			if (bodyA.invMass + bodyB.invMass <= 0.0f) continue;
 
 			if (bodyA.shape == RigidBody::Shape::Box)
 			{
@@ -137,7 +166,7 @@ void RigidBodySolver::FindContacts(const std::vector<Plane>& planes, const std::
 			}
 			else
 			{
-				addSphere(a, b, boundsContact);
+				addSphere(a, b, Collide(boundsA, mEntries[b].bounds));
 			}
 		}
 	}
@@ -169,29 +198,17 @@ void RigidBodySolver::AddContact(size_t a, size_t b, const Vector3& point, const
 
 RigidBodySolver::Row RigidBodySolver::CreateRow(const ContactPoint& contact, const Vector3& direction) const
 {
-	const RigidBody& bodyA = *mEntries[contact.a].body;
-	const RigidBody& bodyB = *mEntries[contact.b].body;
+	const Entry& a = mEntries[contact.a];
+	const Entry& b = mEntries[contact.b];
 	const Vector3 crossA = Cross(contact.armA, direction);
 	const Vector3 crossB = Cross(contact.armB, direction);
 
 	Row row;
 	row.direction = direction;
-	row.angularA = bodyA.ApplyInvInertia(crossA);
-	row.angularB = bodyB.ApplyInvInertia(crossB);
-	row.mass = 1.0f / (bodyA.invMass + bodyB.invMass + Dot(row.angularA, crossA) + Dot(row.angularB, crossB));
+	row.angularA = a.invInertia.Apply(crossA);
+	row.angularB = b.invInertia.Apply(crossB);
+	row.mass = 1.0f / (a.invMass + b.invMass + Dot(row.angularA, crossA) + Dot(row.angularB, crossB));
 	return row;
-}
-
-void RigidBodySolver::ApplyRow(const ContactPoint& contact, Row& row, float impulse)
-{
-	const float change = impulse - row.impulse;
-	row.impulse = impulse;
-	RigidBody& bodyA = *mEntries[contact.a].body;
-	RigidBody& bodyB = *mEntries[contact.b].body;
-	bodyA.linearVelocity += row.direction * (change * bodyA.invMass);
-	bodyA.angularVelocity += row.angularA * change;
-	bodyB.linearVelocity -= row.direction * (change * bodyB.invMass);
-	bodyB.angularVelocity -= row.angularB * change;
 }
 
 void RigidBodySolver::ReuseImpulses()
@@ -213,9 +230,11 @@ void RigidBodySolver::ReuseImpulses()
 		}
 		if (closest != nullptr)
 		{
-			ApplyRow(contact, contact.normal, closest->impulses[0]);
-			ApplyRow(contact, contact.tangents[0], closest->impulses[1]);
-			ApplyRow(contact, contact.tangents[1], closest->impulses[2]);
+			Entry& a = mEntries[contact.a];
+			Entry* b = GetMovingB(contact);
+			ApplyRow(a, b, contact.normal, closest->impulses[0]);
+			ApplyRow(a, b, contact.tangents[0], closest->impulses[1]);
+			ApplyRow(a, b, contact.tangents[1], closest->impulses[2]);
 		}
 	}
 }
@@ -233,12 +252,14 @@ void RigidBodySolver::KeepImpulses()
 
 void RigidBodySolver::SolveContacts()
 {
-	const auto getSpeed = [this](const ContactPoint& contact, const Vector3& direction)
+	const auto getSpeed = [](const Entry& a, const Entry* b, const ContactPoint& contact, const Vector3& direction)
 	{
-		const RigidBody& bodyA = *mEntries[contact.a].body;
-		const RigidBody& bodyB = *mEntries[contact.b].body;
-		return Dot(bodyA.linearVelocity + Cross(bodyA.angularVelocity, contact.armA) -
-			bodyB.linearVelocity - Cross(bodyB.angularVelocity, contact.armB), direction);
+		Vector3 velocity = a.linearVelocity + Cross(a.angularVelocity, contact.armA);
+		if (b != nullptr)
+		{
+			velocity = velocity - b->linearVelocity - Cross(b->angularVelocity, contact.armB);
+		}
+		return Dot(velocity, direction);
 	};
 
 	// Each contact changes the velocities that the others see, so some passes are needed to satisfy all of them
@@ -246,30 +267,37 @@ void RigidBodySolver::SolveContacts()
 	{
 		for (ContactPoint& contact : mContacts)
 		{
+			Entry& a = mEntries[contact.a];
+			Entry* b = GetMovingB(contact);
 			const float maxFriction = contact.friction * contact.normal.impulse;
 			for (Row& tangent : contact.tangents)
 			{
-				const float impulse = tangent.impulse - (getSpeed(contact, tangent.direction) * tangent.mass);
-				ApplyRow(contact, tangent, Clamp(impulse, -maxFriction, maxFriction));
+				const float impulse = tangent.impulse - (getSpeed(a, b, contact, tangent.direction) * tangent.mass);
+				ApplyRow(a, b, tangent, Clamp(impulse, -maxFriction, maxFriction));
 			}
 
 			// A contact can only push
 			Row& normal = contact.normal;
-			const float impulse = normal.impulse + ((contact.bounceSpeed - getSpeed(contact, normal.direction)) * normal.mass);
-			ApplyRow(contact, normal, Max(impulse, 0.0f));
+			const float impulse = normal.impulse + ((contact.bounceSpeed - getSpeed(a, b, contact, normal.direction)) * normal.mass);
+			ApplyRow(a, b, normal, Max(impulse, 0.0f));
 
 			// The same for the velocities that take the bodies out of each other
-			Entry& a = mEntries[contact.a];
-			Entry& b = mEntries[contact.b];
-			const float pushSpeed = Dot(a.linearPush + Cross(a.angularPush, contact.armA) -
-				b.linearPush - Cross(b.angularPush, contact.armB), normal.direction);
+			Vector3 pushVelocity = a.linearPush + Cross(a.angularPush, contact.armA);
+			if (b != nullptr)
+			{
+				pushVelocity = pushVelocity - b->linearPush - Cross(b->angularPush, contact.armB);
+			}
+			const float pushSpeed = Dot(pushVelocity, normal.direction);
 			const float push = Max(contact.pushImpulse + ((contact.pushSpeed - pushSpeed) * normal.mass), 0.0f);
 			const float change = push - contact.pushImpulse;
 			contact.pushImpulse = push;
-			a.linearPush += normal.direction * (change * a.body->invMass);
+			a.linearPush += normal.direction * (change * a.invMass);
 			a.angularPush += normal.angularA * change;
-			b.linearPush -= normal.direction * (change * b.body->invMass);
-			b.angularPush -= normal.angularB * change;
+			if (b != nullptr)
+			{
+				b->linearPush -= normal.direction * (change * b->invMass);
+				b->angularPush -= normal.angularB * change;
+			}
 		}
 	}
 }

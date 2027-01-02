@@ -38,7 +38,26 @@ namespace Omega::Physics
 		void ApplyImpulse(const Math::Vector3& impulse, const Math::Vector3& point) noexcept;
 
 		Math::Vector3 GetVelocityAt(const Math::Vector3& point) const noexcept;
-		// The change in the angular velocity that this angular impulse causes
+
+		// How hard it is to turn the body around each axis of the world, in its current rotation
+		struct InvInertia
+		{
+			Math::Vector3 right = Math::Vector3::XAxis; // the axes of the body
+			Math::Vector3 up = Math::Vector3::YAxis;
+			Math::Vector3 forward = Math::Vector3::ZAxis;
+			Math::Vector3 values = Math::Vector3::Zero;
+
+			// The change in the angular velocity that this angular impulse causes
+			Math::Vector3 Apply(const Math::Vector3& angularImpulse) const noexcept
+			{
+				return (right * (Dot(right, angularImpulse) * values.x)) +
+					(up * (Dot(up, angularImpulse) * values.y)) +
+					(forward * (Dot(forward, angularImpulse) * values.z));
+			}
+		};
+
+		InvInertia GetInvInertia() const noexcept;
+		// The same as GetInvInertia().Apply, for when there is only one impulse
 		Math::Vector3 ApplyInvInertia(const Math::Vector3& angularImpulse) const noexcept;
 		// How much the point moves along the direction, for each unit of impulse in it
 		float GetInvMassAt(const Math::Vector3& point, const Math::Vector3& direction) const noexcept;

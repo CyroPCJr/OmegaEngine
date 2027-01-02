@@ -19,6 +19,8 @@ namespace Omega::Physics
 
 		// The particles of the pool that are in use, and the ones from AddParticle
 		std::vector<std::shared_ptr<Particle>> GetAllParticles() const;
+		// The same particles, without the cost of sharing them and reusing the memory of the list
+		void GetAllParticles(std::vector<Particle*>& particles) const;
 
 		// For bodies with more particles than the pool. The particle is valid until Clear.
 		Particle& AddParticle(const Omega::Math::Vector3& position);

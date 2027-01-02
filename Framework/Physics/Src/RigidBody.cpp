@@ -56,15 +56,15 @@ Vector3 RigidBody::GetVelocityAt(const Vector3& point) const noexcept
 	return linearVelocity + Cross(angularVelocity, point - position);
 }
 
-Vector3 RigidBody::ApplyInvInertia(const Vector3& angularImpulse) const noexcept
+RigidBody::InvInertia RigidBody::GetInvInertia() const noexcept
 {
 	const Matrix4 axes = Matrix4::RotationQuaternion(rotation);
-	const Vector3 right = GetRight(axes);
-	const Vector3 up = GetUp(axes);
-	const Vector3 forward = GetForward(axes);
-	return (right * (Dot(right, angularImpulse) * invInertia.x)) +
-		(up * (Dot(up, angularImpulse) * invInertia.y)) +
-		(forward * (Dot(forward, angularImpulse) * invInertia.z));
+	return { GetRight(axes), GetUp(axes), GetForward(axes), invInertia };
+}
+
+Vector3 RigidBody::ApplyInvInertia(const Vector3& angularImpulse) const noexcept
+{
+	return GetInvInertia().Apply(angularImpulse);
 }
 
 float RigidBody::GetInvMassAt(const Vector3& point, const Vector3& direction) const noexcept
