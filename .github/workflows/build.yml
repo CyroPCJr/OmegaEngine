@@ -74,6 +74,11 @@ jobs:
           OMEGA_REQUIRE_GPU: 1
         run: ctest --preset ${{ env.PRESET }}
 
+      # The times of each system, only to read them in the log
+      - name: Measure the CPU
+        if: matrix.build_type == 'Release'
+        run: bin/Release/CpuBenchmark
+
       - name: Test the threads (Linux)
         if: runner.os == 'Linux' && matrix.build_type == 'Debug'
         run: |
