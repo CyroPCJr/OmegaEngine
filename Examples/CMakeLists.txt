@@ -12,6 +12,7 @@ function(omega_add_example name)
 	)
 endfunction()
 
+add_subdirectory(CpuBenchmark)
 add_subdirectory(GpuProof)
 add_subdirectory(HelloAudio)
 add_subdirectory(HelloAudio3D)

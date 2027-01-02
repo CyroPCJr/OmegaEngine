@@ -16,6 +16,7 @@
 
 namespace Omega::Core
 {
+	// The handlers run one at a time, in the thread that wrote the message. Add and remove them outside of a ParallelFor.
 	using DebugLogEvent = Event<const std::string&>;
 	extern DebugLogEvent OnDebugLog;
 

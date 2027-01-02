@@ -11,6 +11,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_SOURCE_DIR}/bin/$<CONFIG>")
 
 option(OMEGA_BUILD_EXAMPLES "Build the examples" ON)
+option(OMEGA_THREAD_SANITIZER "Stop the tests when two threads use the same memory without waiting for each other" OFF)
 
 include(CTest)
 include(cmake/OmegaOptions.cmake)

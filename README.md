@@ -19,7 +19,7 @@ The purpose to build this project to understand better how engines works under t
 
 ## How to use it
 
-The engine builds with CMake, Ninja and Conan on macOS, Linux and Windows. The build covers `Core`, `Math`, `Input`, `Audio`, `Physics`, `AI`, `Graphics`, `OmegaEngine`, the `ModelImporter` tool, the examples of `VGP242`, `VGP330`, `VGP332` and `VGP334`, `GpuProof`, `HelloAudio`, `HelloAudio3D`, `RenderBenchmark`, `TestGame` and the unit tests. All of it draws with SDL GPU.
+The engine builds with CMake, Ninja and Conan on macOS, Linux and Windows. The build covers `Core`, `Math`, `Input`, `Audio`, `Physics`, `AI`, `Graphics`, `OmegaEngine`, the `ModelImporter` tool, the examples of `VGP242`, `VGP330`, `VGP332` and `VGP334`, `CpuBenchmark`, `GpuProof`, `HelloAudio`, `HelloAudio3D`, `RenderBenchmark`, `TestGame` and the unit tests. All of it draws with SDL GPU.
 
 The last version for Visual Studio and Direct3D 11 is on commit `4709ea1`.
 
@@ -65,7 +65,17 @@ It opens a black window. Close it or press Esc to quit.
 
 `bin/Release/RenderBenchmark` draws 100 animated characters with and without the shadows of each type of light, writes the time of each case to the log, and closes. Use the release build, because Debug is much slower.
 
+`bin/Release/CpuBenchmark` writes to the log how long the CPU takes to read models, animate characters and move boxes, with one thread and with one for each core. It does not open a window.
+
 Each example also runs for a few frames as a test, with the variable `OMEGA_EXIT_AFTER_FRAMES`. The examples are in `Examples`. To build only the engine, configure with `-DOMEGA_BUILD_EXAMPLES=OFF`.
+
+### Threads
+
+`ParallelFor`, in `Framework/Core/Inc/JobSystem.h`, shares the items of a loop between the threads of the `JobSystem`, and returns when all of them are done. The application starts the system. To debug with only one thread, set `AppConfig::threadCount` to 1.
+
+The body of the loop can only change the data of its own items. Creating and destroying game objects, the GPU, the window, the input, Dear ImGui and `SimpleDraw` belong to the main thread.
+
+On macOS and Linux, configure with `-DOMEGA_THREAD_SANITIZER=ON` to find two threads that use the same memory at the same time.
 
 ### Shaders
 

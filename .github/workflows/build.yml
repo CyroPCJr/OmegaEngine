@@ -73,3 +73,10 @@ jobs:
         env:
           OMEGA_REQUIRE_GPU: 1
         run: ctest --preset ${{ env.PRESET }}
+
+      - name: Test the threads (Linux)
+        if: runner.os == 'Linux' && matrix.build_type == 'Debug'
+        run: |
+          cmake --preset debug -B build/Threads -DOMEGA_THREAD_SANITIZER=ON
+          cmake --build build/Threads --target CoreTest CpuBenchmark
+          ctest --test-dir build/Threads --output-on-failure -R "^(JobSystemTest|Examples.CpuBenchmark)"
