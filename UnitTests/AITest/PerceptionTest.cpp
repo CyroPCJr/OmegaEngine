@@ -42,4 +42,64 @@ namespace AITest
 		EXPECT_FLOAT_EQ(lastSeen(first).y, 40.0f);
 		EXPECT_FLOAT_EQ(lastSeen(second).y, 50.0f);
 	}
+
+	class VisualSensorTest : public ::testing::Test
+	{
+	protected:
+		VisualSensorTest()
+		{
+			mWorld.Initialize({ { 200.0f, 200.0f }, 10.0f });
+			mObserver.emplace(mWorld, 1u);
+			mObserver->position = { 100.0f, 100.0f }; // it looks along the y axis
+			mSensor.viewRange = 50.0f;
+		}
+
+		// If the sensor sees another agent at this angle from where it looks
+		bool Sees(float degrees, float distance, uint32_t typeId = 1u)
+		{
+			Agent other(mWorld, typeId);
+			const float angle = degrees * Constants::DegToRad;
+			other.position = mObserver->position + (Vector2(std::sin(angle), std::cos(angle)) * distance);
+			mWorld.Update();
+			MemoryRecords records;
+			mSensor.Update(*mObserver, records, 0.1f);
+			return std::ranges::any_of(records, [&other](const MemoryRecord& record) { return record.uniqueId == other.GetUniqueId(); });
+		}
+
+		AIWorld mWorld;
+		std::optional<Agent> mObserver;
+		VisualSensor mSensor;
+	};
+
+	TEST_F(VisualSensorTest, AngleIsInDegrees)
+	{
+		EXPECT_TRUE(Sees(40.0f, 8.0f));
+		EXPECT_TRUE(Sees(-40.0f, 8.0f));
+		EXPECT_FALSE(Sees(50.0f, 8.0f));
+		mSensor.viewAngle = 60.0f;
+		EXPECT_TRUE(Sees(50.0f, 8.0f));
+	}
+
+	TEST_F(VisualSensorTest, SeesUntilTheViewRange)
+	{
+		EXPECT_TRUE(Sees(0.0f, 49.0f));
+		EXPECT_FALSE(Sees(0.0f, 51.0f));
+	}
+
+	TEST_F(VisualSensorTest, SeesTheTypeOfTheTarget)
+	{
+		EXPECT_FALSE(Sees(0.0f, 8.0f, 2u));
+		mSensor.targetType = 2u;
+		EXPECT_TRUE(Sees(0.0f, 8.0f, 2u));
+		EXPECT_FALSE(Sees(0.0f, 8.0f));
+	}
+
+	TEST_F(VisualSensorTest, DoesNotSeeItself)
+	{
+		mSensor.viewAngle = 180.0f;
+		mWorld.Update();
+		MemoryRecords records;
+		mSensor.Update(*mObserver, records, 0.1f);
+		EXPECT_TRUE(records.empty());
+	}
 }
