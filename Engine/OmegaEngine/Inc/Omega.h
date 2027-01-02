@@ -15,7 +15,9 @@
 #include "AudioSourceComponent.h"
 #include "ColliderComponent.h"
 #include "ModelComponent.h"
+#include "PointLightComponent.h"
 #include "RigidBodyComponent.h"
+#include "SpotLightComponent.h"
 #include "TransformComponent.h"
 
 // Service headers

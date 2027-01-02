@@ -92,6 +92,7 @@ add_executable(GraphicsTest
 	GraphicsTest/ModelImporterTest.cpp
 	GraphicsTest/ModelLoaderTest.cpp
 	GraphicsTest/ObjLoaderTest.cpp
+	GraphicsTest/ShadowCameraTest.cpp
 	GraphicsTest/SimpleDrawTest.cpp
 )
 target_link_libraries(GraphicsTest PRIVATE Omega::Graphics GTest::gtest)

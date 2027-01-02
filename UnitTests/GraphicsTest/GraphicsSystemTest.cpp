@@ -632,6 +632,48 @@ namespace GraphicsTest
 		ExpectColor(GetPixel(0.5f, 0.0f), { 0, 0, 255, 255 }, 0);
 	}
 
+	TEST_F(GraphicsSystemTest, RenderTargetGoesBackToTheOneBefore)
+	{
+		// The whole screen, to see the first target
+		const VertexPX quad[] =
+		{
+			{ { -1.0f, 1.0f, 0.5f }, 0.0f, 0.0f }, { { 1.0f, 1.0f, 0.5f }, 1.0f, 0.0f }, { { 1.0f, -1.0f, 0.5f }, 1.0f, 1.0f },
+			{ { -1.0f, 1.0f, 0.5f }, 0.0f, 0.0f }, { { 1.0f, -1.0f, 0.5f }, 1.0f, 1.0f }, { { -1.0f, -1.0f, 0.5f }, 0.0f, 1.0f }
+		};
+		mFirst.Initialize(quad, 6u);
+		mMeshes.push_back(&mFirst);
+		// Behind the quad, so that it is hidden if it goes to the back buffer by mistake
+		InitializeRect(mSecond, 0.25f, 0.75f, 0.9f, Colors::Blue);
+		VertexShader vertexShader;
+		PixelShader pixelShader;
+		ASSERT_TRUE(vertexShader.Initialize("PostProcessing.fx", VertexPX::Format));
+		ASSERT_TRUE(pixelShader.Initialize("PostProcessing.fx", "PSNoProcessing"));
+		RenderTarget first;
+		RenderTarget second;
+		ASSERT_TRUE(first.Initialize(200, 100, RenderTarget::Format::RGBA_U8));
+		ASSERT_TRUE(second.Initialize(50, 50, RenderTarget::Format::R_S32));
+		ASSERT_NO_FATAL_FAILURE(DrawFrame([&]
+		{
+			first.BeginRender(Colors::Red);
+			second.BeginRender();
+			second.EndRender();
+			mSecond.Draw(); // in the first target, which keeps its red
+			first.EndRender();
+
+			vertexShader.Bind();
+			pixelShader.Bind();
+			first.BindPS(0);
+			mFirst.Draw();
+			first.UnBindPS(0);
+		}));
+		first.Terminate();
+		second.Terminate();
+		vertexShader.Terminate();
+		pixelShader.Terminate();
+		ExpectColor(GetPixel(-0.5f, 0.0f), { 255, 0, 0, 255 }, 0);
+		ExpectColor(GetPixel(0.5f, 0.0f), { 0, 0, 255, 255 }, 0);
+	}
+
 	TEST_F(GraphicsSystemTest, EveryRenderTargetFormatExists)
 	{
 		for (const auto format : { RenderTarget::Format::RGBA_U8, RenderTarget::Format::RGBA_F16, RenderTarget::Format::RGBA_U32,

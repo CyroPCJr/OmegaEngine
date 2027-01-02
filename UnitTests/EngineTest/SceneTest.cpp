@@ -309,6 +309,224 @@ namespace EngineTest
 		EXPECT_GT(CountPixels(true), 1000u);
 	}
 
+	// A white ground at the feet of a dancer, which the camera sees from above. The light comes from the left.
+	class ShadowSceneTest : public ModelSceneTest
+	{
+	protected:
+		void InitializeGround()
+		{
+			InitializeWorld();
+			mWorld.Create("Ground", [](GameObject& object)
+			{
+				object.AddComponent<TransformComponent>();
+				auto* model = object.AddComponent<ModelComponent>();
+				model->fileName = "../../Assets/Models/Ground/Ground.model";
+				model->castShadow = false;
+				model->material.specular = Colors::Black;
+			});
+			auto& camera = mWorld.GetService<CameraService>()->GetActiveCamera();
+			camera.SetPosition({ 0.0f, 20.0f, -12.0f });
+			camera.SetLookAt(Vector3::Zero);
+			// Without ambient light, what is in the shadow is black
+			mWorld.GetService<RenderService>()->SetDirectionalLight({ { 1.0f, -1.0f, 0.0f }, 0.0f, Colors::Black, Colors::White, Colors::Black });
+		}
+
+		// The black pixels at each side of the screen after drawing the world
+		struct Result
+		{
+			size_t left = 0;
+			size_t right = 0;
+			size_t shadowDrawn = 0;
+		};
+
+		Result Draw(const std::function<void()>& setup)
+		{
+			Result result;
+			DrawScene({
+				[&]
+				{
+					InitializeGround();
+					setup();
+				},
+				[&]
+				{
+					mWorld.Render();
+					result.shadowDrawn = mWorld.GetService<RenderService>()->GetShadowDrawnCount();
+				},
+				[&] { mWorld.Terminate(); }
+			});
+			constexpr size_t HALF = size_t{ WIDTH } * HEIGHT / 2;
+			result.left = HALF - CountPixels(false);
+			result.right = HALF - CountPixels(true);
+			return result;
+		}
+	};
+
+	TEST_F(ShadowSceneTest, ModelsCastShadows)
+	{
+		const Result ground = Draw([] {});
+		if (HasFailure() || IsSkipped()) return;
+		EXPECT_EQ(ground.left + ground.right, 0u);
+		EXPECT_EQ(ground.shadowDrawn, 0u);
+
+		const Result shadow = Draw([&] { CreateDancer(Vector3::Zero, true); });
+		EXPECT_EQ(shadow.shadowDrawn, 1u);
+		EXPECT_GT(shadow.right, 500u); // away from the light
+
+		const Result off = Draw([&] { CreateDancer(Vector3::Zero, true)->GetComponent<ModelComponent>()->castShadow = false; });
+		EXPECT_EQ(off.shadowDrawn, 0u);
+		EXPECT_LT(off.right, shadow.right / 2); // only the dark side of the dancer
+		EXPECT_EQ(mWorld.GetService<RenderService>()->GetShadowSettings().enabled, true);
+
+		mWorld.GetService<RenderService>()->SetShadowSettings({ .enabled = false });
+		const Result disabled = Draw([&] { CreateDancer(Vector3::Zero, true); });
+		EXPECT_EQ(disabled.shadowDrawn, 0u);
+		EXPECT_EQ(disabled.right, off.right);
+	}
+
+	TEST_F(ShadowSceneTest, ModelsOutsideOfTheViewCastShadows)
+	{
+		size_t drawn = 0;
+		const Result result = Draw([&]
+		{
+			CreateDancer({ -30.0f, 25.0f, 0.0f }, true); // its shadow falls on the center
+			CreateDancer({ 200.0f, 0.0f, 0.0f }, true); // too far
+			mWorld.Render(); // outside of a frame, it only counts
+			drawn = mWorld.GetService<RenderService>()->GetDrawnCount();
+		});
+		if (HasFailure() || IsSkipped()) return;
+		EXPECT_EQ(drawn, 1u); // the ground
+		EXPECT_EQ(result.shadowDrawn, 1u);
+		EXPECT_GT(result.left + result.right, 500u);
+	}
+
+	TEST_F(ModelSceneTest, LightsFollowTheirObjects)
+	{
+		for (const bool spot : { false, true })
+		{
+			SCOPED_TRACE(spot);
+			for (const bool right : { false, true })
+			{
+				ASSERT_NO_FATAL_FAILURE(DrawScene({
+					[&]
+					{
+						InitializeWorld();
+						CreateDancer({ -6.0f, -5.0f, 0.0f }, false);
+						CreateDancer({ 6.0f, -5.0f, 0.0f }, false);
+						mWorld.GetService<RenderService>()->SetDirectionalLight({ Vector3::ZAxis, 0.0f, Colors::Black, Colors::Black, Colors::Black });
+						const GameObjectHandle parent = mWorld.Create("Parent", [](GameObject& object) { object.AddComponent<TransformComponent>(); });
+						const GameObjectHandle lamp = mWorld.Create("Lamp", [&](GameObject& object)
+						{
+							object.AddComponent<TransformComponent>()->position = { 0.0f, 0.0f, -5.0f };
+							if (spot)
+							{
+								object.AddComponent<SpotLightComponent>()->range = 20.0f;
+							}
+							else
+							{
+								object.AddComponent<PointLightComponent>()->range = 9.0f;
+							}
+						});
+						lamp->SetParent(parent);
+						// The point light moves with the parent, and the spot light turns with it
+						auto* transform = parent->GetComponent<TransformComponent>();
+						const float side = right ? 1.0f : -1.0f;
+						if (spot)
+						{
+							transform->position = { 0.0f, 0.0f, -2.0f };
+							transform->rotation = Quaternion::RotationAxis(Vector3::YAxis, side * Constants::Pi / 4.0f);
+							lamp->GetComponent<TransformComponent>()->position = Vector3::Zero;
+							lamp->GetComponent<SpotLightComponent>()->range = 20.0f;
+						}
+						else
+						{
+							transform->position.x = side * 6.0f;
+						}
+					},
+					[&] { mWorld.Render(); },
+					[&] { mWorld.Terminate(); }
+				}));
+				if (IsSkipped()) return;
+				EXPECT_EQ(CountPixels(!right), 0u);
+				EXPECT_GT(CountPixels(right), 300u);
+			}
+		}
+	}
+
+	TEST_F(ModelSceneTest, EachModelReceivesTheClosestLights)
+	{
+		for (const bool enabled : { true, false })
+		{
+			ASSERT_NO_FATAL_FAILURE(DrawScene({
+				[&]
+				{
+					InitializeWorld();
+					CreateDancer({ -6.0f, -5.0f, 0.0f }, false);
+					auto* renderService = mWorld.GetService<RenderService>();
+					renderService->SetDirectionalLight({ Vector3::ZAxis, 0.0f, Colors::Black, Colors::Black, Colors::Black });
+					// More weak lights than an object can have, and then a close one that replaces one of them
+					renderService->GetLocalLights().Clear();
+					PointLight weak;
+					weak.position = { 8.0f, 0.0f, -5.0f };
+					weak.range = 20.0f;
+					weak.diffuse = Colors::Black;
+					while (renderService->GetLocalLights().Add(weak)) {}
+					mWorld.Create("Lamp", [&](GameObject& object)
+					{
+						object.AddComponent<TransformComponent>()->position = { -6.0f, 0.0f, -5.0f };
+						auto* light = object.AddComponent<PointLightComponent>();
+						light->range = 20.0f;
+						light->enabled = enabled;
+					});
+				},
+				[&] { mWorld.Render(); },
+				[&] { mWorld.Terminate(); }
+			}));
+			if (IsSkipped()) return;
+			if (enabled)
+			{
+				EXPECT_GT(CountPixels(false), 1000u);
+			}
+			else
+			{
+				EXPECT_EQ(CountPixels(false), 0u);
+			}
+		}
+	}
+
+	TEST_F(ModelSceneTest, ReadsTheLightsOfATemplate)
+	{
+		const auto path = std::filesystem::temp_directory_path() / "OmegaLightSceneTest.json";
+		ASSERT_NO_FATAL_FAILURE(DrawScene({
+			[&]
+			{
+				InitializeWorld(); // the App registered the components
+				std::ofstream(path) << R"({ "GameObject": { "Components": {
+					"TransformComponent": { "Position": { "x": 1, "y": 2, "z": 3 }, "Rotation": { "XDegree": 90, "YDegree": 0, "ZDegree": 0 } },
+					"PointLightComponent": { "Diffuse": { "x": 1, "y": 0.5, "z": 0, "w": 1 }, "Range": 7, "Enabled": false },
+					"SpotLightComponent": { "Range": 8, "InnerDegree": 10, "OuterDegree": 45 }
+				} } })";
+				const GameObjectHandle object = mWorld.Create(path, "Lamp");
+				std::filesystem::remove(path);
+				ASSERT_TRUE(object.IsValid());
+				const auto* component = object->GetComponent<PointLightComponent>();
+				EXPECT_FALSE(component->enabled);
+				const PointLight point = component->GetLight();
+				EXPECT_FLOAT_EQ(point.position.y, 2.0f);
+				EXPECT_FLOAT_EQ(point.range, 7.0f);
+				EXPECT_FLOAT_EQ(point.diffuse.y, 0.5f);
+				const SpotLight spot = object->GetComponent<SpotLightComponent>()->GetLight();
+				EXPECT_FLOAT_EQ(spot.position.x, 1.0f);
+				EXPECT_NEAR(spot.direction.y, -1.0f, 1e-5f); // the Z axis, turned down
+				EXPECT_NEAR(spot.direction.z, 0.0f, 1e-5f);
+				EXPECT_FLOAT_EQ(spot.innerAngle, 10.0f * Constants::DegToRad);
+				EXPECT_FLOAT_EQ(spot.outerAngle, 45.0f * Constants::DegToRad);
+			},
+			[&] { mWorld.Render(); },
+			[&] { mWorld.Terminate(); }
+		}));
+	}
+
 	TEST_F(ModelSceneTest, AnimatorChangesThePose)
 	{
 		std::vector<uint32_t> pixels[3];

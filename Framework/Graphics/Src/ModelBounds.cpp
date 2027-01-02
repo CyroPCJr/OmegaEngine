@@ -31,6 +31,26 @@ namespace
 			return AABB::FromMinMax(min, max);
 		}
 	};
+
+	// TransformBox for a matrix that is ready for the shader, which is transposed. Bones do not change w.
+	AABB TransformBoxTransposed(const AABB& box, const Matrix4& m)
+	{
+		const Vector3& c = box.center;
+		const Vector3& e = box.extend;
+		return
+		{
+			{
+				m._11 * c.x + m._12 * c.y + m._13 * c.z + m._14,
+				m._21 * c.x + m._22 * c.y + m._23 * c.z + m._24,
+				m._31 * c.x + m._32 * c.y + m._33 * c.z + m._34
+			},
+			{
+				Abs(m._11) * e.x + Abs(m._12) * e.y + Abs(m._13) * e.z,
+				Abs(m._21) * e.x + Abs(m._22) * e.y + Abs(m._23) * e.z,
+				Abs(m._31) * e.x + Abs(m._32) * e.y + Abs(m._33) * e.z
+			}
+		};
+	}
 }
 
 void ModelBounds::Initialize(const ModelData& model)
@@ -76,8 +96,7 @@ std::optional<AABB> ModelBounds::GetBox(std::span<const Matrix4> boneMatrices) c
 	}
 	for (const auto& [boneIndex, box] : mBoneBoxes)
 	{
-		// The matrices for the shader are transposed
-		range.Add(boneIndex < boneMatrices.size() ? TransformBox(box, Transpose(boneMatrices[boneIndex])) : box);
+		range.Add(boneIndex < boneMatrices.size() ? TransformBoxTransposed(box, boneMatrices[boneIndex]) : box);
 	}
 	return range.GetBox();
 }

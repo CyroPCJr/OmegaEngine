@@ -63,14 +63,18 @@ void ConstantBuffer::BindPS(uint32_t slot) const
 	}
 }
 
-void ConstantBuffer::Update(const void* data) const
+void ConstantBuffer::Update(const void* data, uint32_t size) const
 {
+	OMEGAASSERT(size <= mSize, "[ConstantBuffer] Too much data: %u of %u", size, mSize);
+	size = std::min(size, mSize);
+	if (size == 0) return;
+
 	if (!mData.empty())
 	{
-		std::memcpy(mData.data(), data, mData.size());
+		std::memcpy(mData.data(), data, size);
 	}
 	else if (GpuContext* context = GetGpuContext(); context != nullptr && mStorage != nullptr)
 	{
-		context->UploadBuffer(mStorage, data, mSize, mTransferBuffer);
+		context->UploadBuffer(mStorage, data, size, mTransferBuffer);
 	}
 }

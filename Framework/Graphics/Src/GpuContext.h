@@ -68,6 +68,9 @@ namespace Omega::Graphics
 
 		// The following draws go to this target. With a color, it is cleared first, together with the depth.
 		void SetTarget(const Target& target, const SDL_FColor* clearColor = nullptr);
+		// The same, until PopTarget goes back to the target of before
+		void PushTarget(const Target& target, const SDL_FColor& clearColor);
+		void PopTarget();
 		void Draw(const Mesh& mesh);
 
 		// Ends the current render pass, so that the caller can record other work. The next draw starts a new one.
@@ -127,6 +130,7 @@ namespace Omega::Graphics
 		SDL_GPURenderPass* mPass = nullptr;
 
 		Target mTarget;
+		std::vector<Target> mPreviousTargets;
 		SDL_FColor mClearColor{};
 		bool mNeedsClear = false;
 

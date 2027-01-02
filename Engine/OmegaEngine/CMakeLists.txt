@@ -15,10 +15,12 @@ add_library(OmegaEngine STATIC
 	Src/ModelComponent.cpp
 	Src/Omega.cpp
 	Src/PhysicsService.cpp
+	Src/PointLightComponent.cpp
 	Src/RenderService.cpp
 	Src/RigidBodyComponent.cpp
 	Src/Service.cpp
 	Src/Skydome.cpp
+	Src/SpotLightComponent.cpp
 	Src/Terrain.cpp
 	Src/TransformComponent.cpp
 )
