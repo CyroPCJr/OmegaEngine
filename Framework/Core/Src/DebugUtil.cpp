@@ -16,6 +16,7 @@ Omega::Core::DebugLogEvent Omega::Core::OnDebugLog;
 
 namespace
 {
+	std::recursive_mutex sHandlersMutex; // a handler can also write a message
 	std::mutex sLogFileMutex;
 	std::ofstream sLogFile;
 
@@ -48,6 +49,7 @@ void Omega::Core::DebugLog(const char* format, ...)
 	{
 		WriteDebugOutput("** message truncated **\n");
 	}
+	const std::lock_guard lock(sHandlersMutex);
 	OnDebugLog(buffer);
 }
 

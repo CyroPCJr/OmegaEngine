@@ -3,6 +3,7 @@ add_library(OmegaCore STATIC
 	Src/DebugUtil.cpp
 	Src/FileUtil.cpp
 	Src/FpsHelper.cpp
+	Src/JobSystem.cpp
 	Src/MetaArray.cpp
 	Src/MetaClass.cpp
 	Src/MetaField.cpp

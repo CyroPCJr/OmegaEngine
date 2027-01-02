@@ -41,9 +41,12 @@ void App::Run(const AppConfig& appConfig)
 	Math::StaticMetaRegister();
 	Omega::StaticMetaRegister();
 
+	JobSystem::StaticInitialize(appConfig.threadCount);
+
 	// Setup our application window
 	if (!mWindow.Initialize(appConfig.appName, appConfig.windowWidth, appConfig.windowHeight))
 	{
+		JobSystem::StaticTerminate();
 		return;
 	}
 
@@ -56,6 +59,7 @@ void App::Run(const AppConfig& appConfig)
 	{
 		InputSystem::StaticTerminate();
 		mWindow.Terminate();
+		JobSystem::StaticTerminate();
 		return;
 	}
 
@@ -65,6 +69,7 @@ void App::Run(const AppConfig& appConfig)
 		AudioSystem::StaticTerminate();
 		InputSystem::StaticTerminate();
 		mWindow.Terminate();
+		JobSystem::StaticTerminate();
 		return;
 	}
 
@@ -132,4 +137,5 @@ void App::Terminate()
 	AudioSystem::StaticTerminate();
 	InputSystem::StaticTerminate();
 	mWindow.Terminate();
+	JobSystem::StaticTerminate();
 }

@@ -9,6 +9,7 @@ add_executable(CoreTest
 	CoreTest/BlockAllocatorTest.cpp
 	CoreTest/DebugUtilTest.cpp
 	CoreTest/HandleTest.cpp
+	CoreTest/JobSystemTest.cpp
 	CoreTest/MetaTest.cpp
 	CoreTest/TypedAllocatorTest.cpp
 	CoreTest/WindowTest.cpp

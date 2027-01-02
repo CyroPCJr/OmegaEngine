@@ -11,6 +11,7 @@ namespace Omega
 		uint32_t windowHeight = 720u;
 		bool showFps = false; // in the top left corner
 		std::filesystem::path logFile{}; // also write the log here, from the folder of the executable. Empty for no file
+		uint32_t threadCount = 0; // that share the work of the CPU. Zero for one for each core, and one to debug without threads
 	};
 
 	class App final

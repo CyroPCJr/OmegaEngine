@@ -23,3 +23,6 @@
 #include "FileUtil.h"
 #include "TimeUtil.h"
 #include "FpsHelper.h"
+
+// Thread headers
+#include "JobSystem.h"
