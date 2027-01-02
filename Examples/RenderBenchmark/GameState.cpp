@@ -10,8 +10,13 @@ using namespace Omega::Math;
 namespace
 {
 	constexpr int ROWS = 10; // and columns
-	constexpr int IGNORED_FRAMES = 20; // the first ones create the pipelines
-	constexpr int MEASURED_FRAMES = 200;
+	constexpr int IGNORED_FRAMES = 20; // the first ones create the pipelines and choose the repetitions
+	constexpr int MEASURED_FRAMES = 60;
+
+	// Some systems only give a new image to the window when the screen shows the last one, even without VSync. So each
+	// frame draws the scene many times, until it takes much longer than that.
+	constexpr float MIN_FRAME_TIME = 50.0f; // in milliseconds
+	constexpr int MAX_REPETITIONS = 256;
 
 	struct Case
 	{
@@ -68,11 +73,14 @@ void GameState::Initialize()
 		model->fileName = "../../Assets/Models/Ground/Ground.model";
 		model->castShadow = false;
 	});
+	const auto& graphicsSystem = GraphicsSystem::Get()->get();
+	mHasTarget = mTarget.Initialize(graphicsSystem.GetBackBufferWidth(), graphicsSystem.GetBackBufferHeight(), RenderTarget::Format::RGBA_U8);
 	StartCase();
 }
 
 void GameState::Terminate()
 {
+	mTarget.Terminate();
 	mWorld.Terminate();
 }
 
@@ -88,14 +96,15 @@ void GameState::StartCase()
 	mRenderService->SetShadowSettings(shadows);
 	mRenderService->SetLodPixelError(CASES[mCase].lods ? RenderService::DEFAULT_LOD_PIXEL_ERROR : 0.0f);
 	mFrame = 0;
+	mRepetitions = 1;
 	mPrepareTimes.clear();
 	mFrameTimes.clear();
 }
 
 void GameState::FinishCase()
 {
-	LOG("RenderBenchmark -- %s: %.2f ms for each frame, %.2f ms of them to prepare it in the CPU",
-		CASES[mCase].name, GetMedian(mFrameTimes), GetMedian(mPrepareTimes));
+	LOG("RenderBenchmark -- %s: %.3f ms to draw the scene, %.3f ms of them to prepare it in the CPU (%d times in each frame)",
+		CASES[mCase].name, GetMedian(mFrameTimes), GetMedian(mPrepareTimes), mRepetitions);
 	if (++mCase == std::size(CASES))
 	{
 		mCase = 0;
@@ -110,10 +119,15 @@ void GameState::Update([[maybe_unused]] float deltaTime)
 	if (mFrame > 0)
 	{
 		SDL_WaitForGPUIdle(GraphicsSystem::Get()->get().GetDevice());
+		const float frameTime = std::chrono::duration<float, std::milli>(Clock::now() - mStart).count();
 		if (mFrame > IGNORED_FRAMES)
 		{
-			mFrameTimes.push_back(std::chrono::duration<float, std::milli>(Clock::now() - mStart).count());
-			mPrepareTimes.push_back(mPrepareTime);
+			mFrameTimes.push_back(frameTime / static_cast<float>(mRepetitions));
+			mPrepareTimes.push_back(mPrepareTime / static_cast<float>(mRepetitions));
+		}
+		else if (mHasTarget && frameTime < MIN_FRAME_TIME && mRepetitions < MAX_REPETITIONS)
+		{
+			mRepetitions *= 2;
 		}
 	}
 	if (mFrame == IGNORED_FRAMES + MEASURED_FRAMES)
@@ -127,7 +141,13 @@ void GameState::Update([[maybe_unused]] float deltaTime)
 void GameState::Render()
 {
 	mStart = Clock::now();
-	mWorld.Render();
+	for (int i = 1; i < mRepetitions; ++i)
+	{
+		mTarget.BeginRender();
+		mWorld.Render();
+		mTarget.EndRender();
+	}
+	mWorld.Render(); // the one that the window shows
 	mPrepareTime = std::chrono::duration<float, std::milli>(Clock::now() - mStart).count();
 }
 

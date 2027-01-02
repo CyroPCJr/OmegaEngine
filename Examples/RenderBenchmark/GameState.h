@@ -23,7 +23,12 @@ private:
 	Omega::GameWorld mWorld;
 	Omega::RenderService* mRenderService = nullptr;
 
+	// The same size as the window, for the repetitions that it does not show
+	Omega::Graphics::RenderTarget mTarget;
+	bool mHasTarget = false;
+
 	size_t mCase = 0;
+	int mRepetitions = 1; // of the scene in each frame
 	int mFrame = 0;
 	Clock::time_point mStart;
 	float mPrepareTime = 0.0f;
