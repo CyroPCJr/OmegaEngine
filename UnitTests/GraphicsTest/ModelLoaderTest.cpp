@@ -106,7 +106,7 @@ namespace GraphicsTest
 				++count;
 			}
 		}
-		EXPECT_EQ(count, 6);
+		EXPECT_EQ(count, 7);
 	}
 
 	TEST_F(ModelLoaderTest, RejectsCutModel)

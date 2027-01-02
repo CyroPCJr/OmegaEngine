@@ -30,6 +30,8 @@ namespace Omega::Graphics
 		bool Initialize(uint32_t width, uint32_t height, Format format);
 		void Terminate();
 
+		// The draws go to this texture until EndRender, and then to where they went before. So one of them can be
+		// drawn in the middle of another.
 		void BeginRender(const Color& clearColor = { 0.5f, 0.5f, 0.5f, 1.0f });
 		void EndRender();
 

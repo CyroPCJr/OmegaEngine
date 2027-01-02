@@ -24,7 +24,9 @@ namespace Omega::Graphics
 		void BindVS(uint32_t slot = 0) const;
 		void BindPS(uint32_t slot = 0) const;
 		// A draw uses the data of the last Update before it
-		void Update(const void* data) const;
+		void Update(const void* data) const { Update(data, mSize); }
+		// Sends only the first bytes. What comes after them becomes undefined, so the shader must not read it.
+		void Update(const void* data, uint32_t size) const;
 
 		// A small buffer has the data, and a large one has the storage
 		std::span<const std::byte> GetData() const noexcept { return mData; }

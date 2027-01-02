@@ -126,6 +126,7 @@ Open the folder and install the recommended extensions. Run the task `Conan: ins
   * Implemented support to draw Skeletal using `SimpleDraw` with Debug UI (Dear ImGui).
   * Implemented Camera witch allow to move around and oriented into the world view.
   * Implemented directional, point and spot lights in `Standard.fx`. The point and spot ones go in `LocalLights`, in the constant buffer 6 of the pixel shader.
+  * Implemented `ShadowCamera` to draw the depth map of a directional light around what the camera sees.
   * Material: Support `Textures`, `Colors`,`LightTypes`, `Material` and `Sampler`.
   * Implemented `Camera::GetFrustum` and `Model::IsVisible` to skip the models that the camera does not see.
 * Mesh:

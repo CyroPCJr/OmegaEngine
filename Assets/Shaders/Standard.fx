@@ -135,16 +135,14 @@ VS_OUTPUT VS(VS_INPUT input)
 	float displacement = displacementMap.SampleLevel(textureSampler, input.texCoord, 0).x;
 	float3 localPosition = input.position + (input.normal * displacement * bumpMapWeight);
 	
-    matrix toRoot = GetBoneTransform(input.blendIndices, input.blendWeights);
-    matrix toWorld = mul(toRoot, World);
-    matrix toNDC = mul(toRoot, WVP);
-    matrix toNDCLight = mul(toRoot, WVPLight);
-	
-    float3 worldPosition = mul(float4(localPosition, 1.0f), toWorld).xyz;
-    float3 worldNormal = mul(input.normal, (float3x3) toWorld);
-    float3 worldTangent = mul(input.tangent, (float3x3) toWorld);
+	// The bones move the vertex only once, because multiplying vectors costs less than multiplying the matrices
+	matrix toRoot = GetBoneTransform(input.blendIndices, input.blendWeights);
+	float4 rootPosition = mul(float4(localPosition, 1.0f), toRoot);
+	float3 worldPosition = mul(rootPosition, World).xyz;
+	float3 worldNormal = mul(mul(input.normal, (float3x3) toRoot), (float3x3) World);
+	float3 worldTangent = mul(mul(input.tangent, (float3x3) toRoot), (float3x3) World);
 
-    output.position = mul(float4(localPosition, 1.0f), toNDC);
+	output.position = mul(rootPosition, WVP);
 	output.worldNormal = worldNormal;
 	output.worldTangent = worldTangent;
 	output.dirToLight = -LightDirection;
@@ -152,10 +150,48 @@ VS_OUTPUT VS(VS_INPUT input)
 	output.texCoord = input.texCoord;
 	output.worldPosition = worldPosition;
 
+	output.positionNDC = 0.0f;
 	if (useShadow)
-        output.positionNDC = mul(float4(localPosition, 1.0f), toNDCLight);
+		output.positionNDC = mul(rootPosition, WVPLight);
 
 	return output;
+}
+
+// How much of the directional light something blocks, from 0 to 1. The average of the 9 nearest points of the depth
+// map makes the border of the shadow smooth.
+float GetShadow(float4 positionNDC)
+{
+	// NDC:   +---------+        UV: +----------->
+	//       /   1     /|            |(0, 0)    |
+	//      +----|----+ |            |          |
+	//      |    |    | |            |          |
+	//   -1 -----+----- 1            |          |
+	//      |    |    |/             |----------+
+	//      +----|----+              V        (1, 1)
+	//          -1
+	float actualDepth = 1.0f - positionNDC.z / positionNDC.w;
+	float2 shadowUV = positionNDC.xy / positionNDC.w;
+	shadowUV = (shadowUV + 1.0f) * 0.5f;
+	shadowUV.y = 1.0f - shadowUV.y;
+	// The depth map knows nothing about what is outside of it or too far from the light
+	if (saturate(shadowUV.x) != shadowUV.x || saturate(shadowUV.y) != shadowUV.y || actualDepth < 0.0f)
+		return 0.0f;
+
+	// Load does not need a sampler, because not every GPU can filter a texture of 32 bits
+	uint width, height;
+	depthMap.GetDimensions(width, height);
+	int2 lastPixel = int2(width, height) - 1;
+	int2 center = int2(shadowUV * float2(width, height));
+	float shadow = 0.0f;
+	for (int y = -1; y <= 1; ++y)
+	{
+		for (int x = -1; x <= 1; ++x)
+		{
+			float savedDepth = depthMap.Load(int3(clamp(center + int2(x, y), int2(0, 0), lastPixel), 0)).r;
+			shadow += savedDepth > actualDepth + depthBias ? 1.0f : 0.0f;
+		}
+	}
+	return shadow / 9.0f;
 }
 
 // Adds what a light at some position gives to this point. The strength is less than one outside of the full light.
@@ -220,27 +256,7 @@ float4 PS(VS_OUTPUT input) : SV_Target
 	float4 color = (ambient + diffuse) * textureColor * brightness + specular * specularFactor;
 
 	if (useShadow)
-	{
-		// NDC:   +---------+        UV: +----------->
-		//       /   1     /|            |(0, 0)    |
-		//      +----|----+ |            |          |            
-		//      |    |    | |            |          |
-		//   -1 -----+----- 1            |          |
-		//      |    |    |/             |----------+
-		//      +----|----+              V        (1, 1)
-		//          -1
-		float actualDepth = 1.0f - input.positionNDC.z / input.positionNDC.w;
-		float2 shadowUV = input.positionNDC.xy / input.positionNDC.w;
-		shadowUV = (shadowUV + 1.0f) * 0.5f;
-		shadowUV.y = 1.0f - shadowUV.y;
-		if (saturate(shadowUV.x) == shadowUV.x &&
-			saturate(shadowUV.y) == shadowUV.y)
-		{
-			float savedDepth = depthMap.Sample(textureSampler, shadowUV).r;
-			if (savedDepth > actualDepth + depthBias)
-				color = ambient * textureColor;
-		}
-	}
+		color = lerp(color, ambient * textureColor, GetShadow(input.positionNDC));
 
 	// After the shadow, which is only of the directional light
 	float3 localDiffuse = 0.0f;

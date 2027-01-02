@@ -86,7 +86,7 @@ namespace Omega::Math
 				(_44 == m._44);
 		}
 
-		constexpr Matrix4 operator*(const Matrix4& m) noexcept
+		constexpr Matrix4 operator*(const Matrix4& m) const noexcept
 		{
 			Matrix4 aux{};
 			aux._11 = (_11 * m._11) + (_12 * m._21) + (_13 * m._31) + (_14 * m._41);

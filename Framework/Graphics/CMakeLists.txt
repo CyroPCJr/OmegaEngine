@@ -50,6 +50,7 @@ add_library(OmegaGraphics STATIC
 	Src/RenderTarget.cpp
 	Src/Sampler.cpp
 	Src/ShaderProgram.cpp
+	Src/ShadowCamera.cpp
 	Src/SimpleDrawRenderer.cpp
 	Src/SpriteBatch.cpp
 	Src/SpriteRenderer.cpp

@@ -115,9 +115,7 @@ Math::Matrix4 Omega::Graphics::Camera::GetOrthoGraphiMatrix(float width, float h
 Math::Matrix4 Camera::GetPerspectiveMatrix() const
 {
 	float aspectRatio = mAspectRatio;
-	if (auto graphics = GraphicsSystem::Get(); 
-		graphics && 
-		mAspectRatio == 0.0f)
+	if (const auto graphics = mAspectRatio == 0.0f ? GraphicsSystem::Get() : std::nullopt)
 	{
 		const float width = static_cast<float>(graphics->get().GetBackBufferWidth());
 		const float height =static_cast<float>(graphics->get().GetBackBufferHeight());

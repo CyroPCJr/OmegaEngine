@@ -27,17 +27,9 @@ void GameState::Initialize()
 
 	mCameraService = mWorld.AddService<CameraService>();
 	auto* physicsService = mWorld.AddService<PhysicsService>();
-	auto* renderService = mWorld.AddService<RenderService>();
+	mWorld.AddService<RenderService>();
 	mWorld.Initialize(100);
 	physicsService->GetPhysicsWorld().AddStaticPlane({ Vector3::YAxis, 0.0f });
-
-	// A warm spot on the dancer, from above and in front
-	SpotLight spotLight;
-	spotLight.position = { 0.0f, 18.0f, -6.0f };
-	spotLight.range = 40.0f;
-	spotLight.direction = { 0.0f, -1.0f, 1.0f };
-	spotLight.diffuse = Colors::Orange;
-	renderService->GetLocalLights().Add(spotLight);
 
 	auto& camera = mCameraService->GetActiveCamera();
 	camera.SetNearPlane(0.1f);
@@ -54,6 +46,27 @@ void GameState::Initialize()
 		//mWorld.Create("../../Assets/Templates/test.json", "Test");
 	mWorld.Create("../../Assets/Templates/dancer.json", "Dancer");
 
+	// It receives the shadow of the dancer
+	mWorld.Create("Ground", [](GameObject& object)
+	{
+		object.AddComponent<TransformComponent>();
+		auto* model = object.AddComponent<ModelComponent>();
+		model->fileName = "../../Assets/Models/Ground/Ground.model";
+		model->castShadow = false;
+		model->material.specular = Colors::Black;
+	});
+
+	// A warm spot on the dancer, from above and in front
+	mWorld.Create("Spot", [](GameObject& object)
+	{
+		auto* transform = object.AddComponent<TransformComponent>();
+		transform->position = { 0.0f, 18.0f, -6.0f };
+		transform->rotation = Quaternion::RotationAxis(Vector3::XAxis, 45.0f * Constants::DegToRad);
+		auto* light = object.AddComponent<SpotLightComponent>();
+		light->range = 40.0f;
+		light->diffuse = Colors::Orange;
+	});
+
 	for (int i = 0; i < 5; ++i)
 	{
 		const float height = 6.0f + (static_cast<float>(i) * 2.5f);
@@ -65,6 +78,16 @@ void GameState::Initialize()
 	mPivot = mWorld.Create("Pivot", [](GameObject& object) { object.AddComponent<TransformComponent>()->position = { 10.0f, 1.0f, -9.0f }; });
 	CreateBody(mWorld, "Bar", { 5.0f, 0.0f, 0.0f }, { 3.0f, 0.5f, 0.5f }, 0.0f, false);
 	mWorld.Find("Bar")->SetParent(mPivot);
+
+	// A lamp at the end of the bar, which turns with it
+	const GameObjectHandle lamp = mWorld.Create("Lamp", [](GameObject& object)
+	{
+		object.AddComponent<TransformComponent>()->position = { 9.0f, 2.0f, 0.0f };
+		auto* light = object.AddComponent<PointLightComponent>();
+		light->range = 12.0f;
+		light->diffuse = Colors::DeepSkyBlue;
+	});
+	lamp->SetParent(mPivot);
 }
 
 void GameState::Terminate()
@@ -118,7 +141,6 @@ void GameState::Render()
 {
 	mWorld.Render();
 
-	SimpleDraw::AddGroundPlane(30.0f);
 	SimpleDraw::Render(mCameraService->GetActiveCamera());
 }
 

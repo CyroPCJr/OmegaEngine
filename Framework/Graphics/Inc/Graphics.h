@@ -9,6 +9,7 @@
 
 // Camera
 #include "Camera.h"
+#include "ShadowCamera.h"
 
 // RenderState
 #include "BlendState.h"

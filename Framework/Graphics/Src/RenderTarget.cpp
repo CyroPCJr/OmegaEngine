@@ -2,7 +2,6 @@
 #include "RenderTarget.h"
 
 #include "GpuContext.h"
-#include "GraphicsSystem.h"
 
 using namespace Omega::Graphics;
 
@@ -81,15 +80,15 @@ void RenderTarget::BeginRender(const Color& clearColor)
 	if (GpuContext* context = GetGpuContext(); context != nullptr && mTexture != nullptr)
 	{
 		const SDL_FColor color{ clearColor.x, clearColor.y, clearColor.z, clearColor.w };
-		context->SetTarget({ mTexture, mDepthTexture, GetTextureFormat(mFormat) }, &color);
+		context->PushTarget({ mTexture, mDepthTexture, GetTextureFormat(mFormat) }, color);
 	}
 }
 
 void RenderTarget::EndRender()
 {
-	if (const auto& graphics = GraphicsSystem::Get())
+	if (GpuContext* context = GetGpuContext(); context != nullptr && mTexture != nullptr)
 	{
-		graphics->get().ResetRenderTarget();
+		context->PopTarget();
 	}
 }
 

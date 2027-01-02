@@ -174,6 +174,7 @@ bool GpuContext::EndFrame()
 
 	EndPass();
 	mTarget = {};
+	mPreviousTargets.clear();
 	SubmitUploads();
 	return SDL_SubmitGPUCommandBuffer(std::exchange(mCommands, nullptr)) || LogGpuError("Failed to draw the frame");
 }
@@ -187,6 +188,20 @@ void GpuContext::SetTarget(const Target& target, const SDL_FColor* clearColor)
 	{
 		mClearColor = *clearColor;
 	}
+}
+
+void GpuContext::PushTarget(const Target& target, const SDL_FColor& clearColor)
+{
+	mPreviousTargets.push_back(mTarget);
+	SetTarget(target, &clearColor);
+}
+
+void GpuContext::PopTarget()
+{
+	OMEGAASSERT(!mPreviousTargets.empty(), "[GpuContext] There is no target to go back to.");
+	if (mPreviousTargets.empty()) return;
+	SetTarget(mPreviousTargets.back());
+	mPreviousTargets.pop_back();
 }
 
 SDL_GPUCommandBuffer* GpuContext::GetCommands()

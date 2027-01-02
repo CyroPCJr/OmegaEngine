@@ -28,6 +28,8 @@ namespace Omega::Graphics
 
 		const Math::Vector3& GetPosition() const noexcept { return mPosition; }
 		const Math::Vector3& GetDirection() const noexcept { return mDirection; }
+		float GetNearPlane() const noexcept { return mNearPlane; }
+		float GetFarPlane() const noexcept { return mFarPlane; }
 
 		Math::Matrix4 GetViewMatrix() const;
 		Math::Matrix4 GetOrthoGraphiMatrix(float width, float height) const noexcept;
