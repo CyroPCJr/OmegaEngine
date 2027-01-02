@@ -1,0 +1,6 @@
+MaterialCount: 1
+DiffuseMapName Crate_diffuse.png
+Ambient: 1.000000 1.000000 1.000000 1.000000
+Diffuse: 1.000000 1.000000 1.000000 1.000000
+Specular: 0.000000 0.000000 0.000000 1.000000
+Power: 10.000000
