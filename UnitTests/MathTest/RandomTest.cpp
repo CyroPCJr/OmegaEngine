@@ -27,4 +27,20 @@ namespace MathTest
 			ExpectInside(helper.RandomVector2(kMin, kMax));
 		}
 	}
+
+	TEST(RandomTest, IntReachesBothLimits)
+	{
+		std::array<int, 3> counts{};
+		for (int i = 0; i < 1000; ++i)
+		{
+			const int value = Random::RandomInt(-1, 1);
+			ASSERT_GE(value, -1);
+			ASSERT_LE(value, 1);
+			++counts[static_cast<size_t>(value + 1)];
+		}
+		for (const int count : counts)
+		{
+			EXPECT_GT(count, 0);
+		}
+	}
 }
